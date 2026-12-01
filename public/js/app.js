@@ -67,7 +67,7 @@ function headerFooter(){
       <div class="navbar-tools"><button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode"><svg class="theme-moon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.2 15.4A8.4 8.4 0 0 1 8.6 3.8 8.7 8.7 0 1 0 20.2 15.4Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="theme-sun" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="visually-hidden">Toggle dark mode</span></button><button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation"><span class="navbar-toggler-icon"></span></button></div>
       <div class="collapse navbar-collapse" id="mainNav"><ul class="navbar-nav ms-auto align-items-lg-center">
       <li class="nav-item"><a class="nav-link" href="/shop.html">Shop</a></li><li class="nav-item"><a class="nav-link" href="/about.html">About</a></li><li class="nav-item"><a class="nav-link" href="/contact.html">Contact</a></li>
-      <li class="nav-item"><a class="nav-link" href="/faq.html">FAQ</a></li><li class="nav-item"><a class="nav-link" href="/cart.html">Cart <span class="cart-count">0</span></a></li><li class="nav-item"><span class="nav-link wishlist-indicator" title="Items saved to your wishlist">Wishlist <span class="wishlist-count">0</span></span></li>
+      <li class="nav-item"><a class="nav-link" href="/faq.html">FAQ</a></li><li class="nav-item"><a class="nav-link" href="/cart.html">Cart <span class="cart-count">0</span></a></li><li class="nav-item"><button class="nav-link wishlist-indicator" type="button" data-wishlist-open aria-haspopup="dialog" aria-expanded="false" title="View your wishlist">Wishlist <span class="wishlist-count">0</span></button></li>
       <li class="nav-item ms-lg-2"><a class="nav-social nav-social-whatsapp" href="${WHATSAPP}" target="_blank" rel="noopener" aria-label="Chat with Shop with Vikky on WhatsApp">WhatsApp <span aria-hidden="true">→</span></a></li>
       <li class="nav-item ms-lg-1"><a class="nav-social nav-social-tiktok" href="https://www.tiktok.com/@shopwithvikky12" target="_blank" rel="noopener" aria-label="Follow Shop with Vikky on TikTok">TikTok <span aria-hidden="true">♪</span></a></li></ul></div>
     </div></nav>`);
@@ -112,6 +112,72 @@ async function loadProducts(){
   try{return await fetchCatalog()}
   catch{try{return await fetchCatalog()}catch{return sampleProducts}}
 }
+/* ---- Wishlist drawer (opened from the navbar Wishlist button) ---- */
+let wishlistCatalog=null;
+function wishlistDrawer(){
+  if(document.getElementById('wishlistDrawer'))return;
+  const shell=document.createElement('div');
+  shell.className='wishlist-shell';
+  shell.innerHTML=`<div class="wishlist-backdrop" data-wishlist-close></div><aside class="wishlist-drawer" id="wishlistDrawer" role="dialog" aria-modal="true" aria-label="Your wishlist"><header class="wishlist-drawer-head"><h2 class="h5 mb-0">Wishlist <span class="wishlist-count">0</span></h2><div class="wishlist-head-actions"><button class="btn btn-sm btn-outline-brand" type="button" data-wishlist-clear>Clear Wishlist</button><button class="wishlist-close" type="button" data-wishlist-close aria-label="Close wishlist">&times;</button></div></header><div class="wishlist-body" id="wishlistBody"></div></aside>`;
+  document.body.appendChild(shell);
+}
+function wishlistItem(p){
+  const image=optimizeImage(mediaUrl((p.images&&p.images[0])||p.imageUrl)||'/images/product-placeholder.svg');
+  const out=(p.stock||0)<1;
+  return `<article class="wishlist-item"><img src="${image}" alt="${p.imageAlt||p.name}" loading="lazy" decoding="async" data-image-fallback><div class="wishlist-item-info"><a class="wishlist-item-name" href="/product.html?id=${p.id}">${p.name}</a><div class="price">${formatNGN(p.price)}</div><div class="wishlist-item-actions"><button class="btn btn-sm btn-glossy" type="button" data-wish-move="${p.id}" ${out?'disabled':''}>${out?'Out of stock':'Move to Cart'}</button><button class="btn btn-sm btn-outline-brand" type="button" data-wish-remove="${p.id}">Remove</button></div></div></article>`;
+}
+async function renderWishlistDrawer(){
+  const body=document.getElementById('wishlistBody');
+  if(!body)return;
+  updateWishlistCount();
+  const ids=getWishlist();
+  if(!ids.length){body.innerHTML=`<div class="wishlist-empty text-center p-4"><img class="empty-icon" src="/images/logo-icon.svg" alt="Empty wishlist"><h3 class="h5 mt-3">Your wishlist is empty</h3><p>Tap the &hearts; on any style to save it here.</p><a class="btn btn-glossy" href="/shop.html">Start Shopping</a></div>`;return}
+  if(!wishlistCatalog){body.innerHTML='<p class="text-center py-4">Loading your saved styles&hellip;</p>';try{wishlistCatalog=await loadProducts()}catch{wishlistCatalog=sampleProducts}}
+  const byId=new Map((wishlistCatalog||sampleProducts).map(p=>[p.id,p]));
+  const items=ids.map(id=>byId.get(id)).filter(Boolean);
+  body.innerHTML=items.length?items.map(wishlistItem).join(''):`<div class="wishlist-empty text-center p-4"><h3 class="h5">Saved styles unavailable</h3><p>We could not load your saved items right now.</p></div>`;
+}
+function openWishlist(){
+  wishlistDrawer();
+  const shell=document.querySelector('.wishlist-shell');
+  if(!shell)return;
+  shell.classList.add('open');
+  document.body.classList.add('drawer-open');
+  document.querySelectorAll('[data-wishlist-open]').forEach(b=>b.setAttribute('aria-expanded','true'));
+  renderWishlistDrawer();
+  document.querySelector('.wishlist-close')?.focus();
+}
+function closeWishlist(){
+  document.querySelector('.wishlist-shell')?.classList.remove('open');
+  document.body.classList.remove('drawer-open');
+  document.querySelectorAll('[data-wishlist-open]').forEach(b=>b.setAttribute('aria-expanded','false'));
+}
+function removeWishlistId(id,silent){
+  localStorage.setItem(wishlistKey,JSON.stringify(getWishlist().filter(x=>x!==id)));
+  document.querySelectorAll(`[data-wish="${id}"]`).forEach(b=>{b.textContent='♡';b.setAttribute('aria-pressed','false')});
+  updateWishlistCount(true);
+  if(document.querySelector('.wishlist-shell.open'))renderWishlistDrawer();
+  if(!silent)toast('Removed from wishlist');
+}
+function moveWishlistToCart(id){
+  const p=(wishlistCatalog||[]).find(x=>x.id===id);
+  if(!p){toast('That style is unavailable right now');return}
+  if((p.stock||0)<1){toast('That style is out of stock');return}
+  const size=(p.sizes&&p.sizes[0])||'',color=(p.colors&&p.colors[0])||'';
+  const cart=getCart(),key=`${p.id}-${size}-${color}`,item=cart.find(x=>x.key===key);
+  if(item)item.qty+=1;else cart.push({key,id:p.id,name:p.name,price:p.price,image:mediaUrl((p.images&&p.images[0])||p.imageUrl),size,color,qty:1});
+  setCart(cart);updateCartCount(true);
+  removeWishlistId(id,true);
+  toast('Moved to your bag');
+}
+function clearWishlist(){
+  if(!getWishlist().length){toast('Your wishlist is already empty');return}
+  localStorage.setItem(wishlistKey,'[]');
+  document.querySelectorAll('[data-wish]').forEach(b=>{b.textContent='♡';b.setAttribute('aria-pressed','false')});
+  updateWishlistCount(true);
+  renderWishlistDrawer();
+  toast('Wishlist cleared');
+}
 function bindGlobal(){
   document.querySelectorAll('[data-theme-toggle]').forEach((button) => button.addEventListener('click', () => toggleTheme(button)));
   window.addEventListener('storage', (event) => {
@@ -140,8 +206,16 @@ function bindGlobal(){
   document.querySelector('.back-to-top')?.addEventListener('click',()=>scrollTo({top:0,behavior:'smooth'}));
   document.addEventListener('click',e=>{
     const wish=e.target.closest('[data-wish]');
-    if(wish){const id=Number(wish.dataset.wish),current=getWishlist(),adding=!current.includes(id),w=adding?[...current,id]:current.filter(x=>x!==id);localStorage.setItem(wishlistKey,JSON.stringify(w));wish.textContent=adding?'♥':'♡';wish.setAttribute('aria-pressed',String(adding));updateWishlistCount(true);toast(adding?'Saved to wishlist':'Removed from wishlist');flashButtonConfirm(wish,adding?'✓ Saved':'✓ Removed')}
+    if(wish){const id=Number(wish.dataset.wish),current=getWishlist(),adding=!current.includes(id),w=adding?[...current,id]:current.filter(x=>x!==id);localStorage.setItem(wishlistKey,JSON.stringify(w));wish.textContent=adding?'♥':'♡';wish.setAttribute('aria-pressed',String(adding));updateWishlistCount(true);toast(adding?'Saved to wishlist':'Removed from wishlist');flashButtonConfirm(wish,adding?'✓ Saved':'✓ Removed');if(document.querySelector('.wishlist-shell.open'))renderWishlistDrawer();return}
+    if(e.target.closest('[data-wishlist-open]')){e.preventDefault();openWishlist();return}
+    if(e.target.closest('[data-wishlist-close]')){closeWishlist();return}
+    if(e.target.closest('[data-wishlist-clear]')){clearWishlist();return}
+    const move=e.target.closest('[data-wish-move]');
+    if(move){moveWishlistToCart(Number(move.dataset.wishMove));return}
+    const remove=e.target.closest('[data-wish-remove]');
+    if(remove){removeWishlistId(Number(remove.dataset.wishRemove));return}
   });
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeWishlist()});
   if ('IntersectionObserver' in window) {
     const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{
       if(entry.isIntersecting){entry.target.classList.add('visible');entry.target.classList.remove('reveal-pending');observer.unobserve(entry.target)}
