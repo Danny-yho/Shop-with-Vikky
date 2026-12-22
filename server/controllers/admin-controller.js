@@ -141,6 +141,32 @@ async function updateOrder(req, res) {
   res.json({ order: updated });
 }
 
+async function markOrderPaid(req, res) {
+  const order = await db.one(`UPDATE orders SET payment_status='paid', updated_at=NOW()
+    WHERE id=$1 AND payment_status='unpaid' AND status <> 'cancelled'
+    RETURNING id, tracking_code AS "trackingCode", payment_status AS "paymentStatus"`,
+  [req.params.id]);
+  if (order) return res.json({ order });
+
+  const current = await db.one(`SELECT id, tracking_code AS "trackingCode", status,
+    payment_status AS "paymentStatus" FROM orders WHERE id=$1`, [req.params.id]);
+  if (!current) return res.status(404).json({ error: 'Order not found' });
+  if (current.paymentStatus === 'paid') {
+    return res.json({
+      order: {
+        id: current.id,
+        trackingCode: current.trackingCode,
+        paymentStatus: current.paymentStatus
+      }
+    });
+  }
+  return res.status(409).json({
+    error: current.status === 'cancelled'
+      ? 'Cancelled orders cannot be marked as paid'
+      : `Cannot mark a ${current.paymentStatus} payment as paid`
+  });
+}
+
 async function listSettings(req, res) {
   res.json({ settings: await db.many('SELECT key, value FROM settings ORDER BY key') });
 }
@@ -170,5 +196,5 @@ async function listMessages(req, res) {
 
 module.exports = {
   listProducts, createProduct, updateProduct, deleteProduct, listCategories, createCategory,
-  updateCategory, deleteCategory, listOrders, updateOrder, listSettings, updateSettings, uploadImage, listMessages
+  updateCategory, deleteCategory, listOrders, updateOrder, markOrderPaid, listSettings, updateSettings, uploadImage, listMessages
 };

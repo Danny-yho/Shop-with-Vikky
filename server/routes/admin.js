@@ -20,6 +20,7 @@ router.post('/categories', validate(schemas.category), asyncHandler(controller.c
 router.put('/categories/:id', validate(schemas.category), asyncHandler(controller.updateCategory));
 router.delete('/categories/:id', asyncHandler(controller.deleteCategory));
 router.get('/orders', asyncHandler(controller.listOrders));
+router.patch('/orders/:id/payment', validate(schemas.markOrderPaid), asyncHandler(controller.markOrderPaid));
 router.patch('/orders/:id', validate(schemas.orderStatus), asyncHandler(controller.updateOrder));
 router.get('/settings', asyncHandler(controller.listSettings));
 router.put('/settings', validate(schemas.settings), asyncHandler(controller.updateSettings));

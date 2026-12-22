@@ -59,7 +59,7 @@ test('public catalog, order pricing, CSRF, and admin authentication', {
           address: '12 Test Street, Lagos',
           state: 'Lagos'
         },
-        paymentMethod: 'bank',
+        paymentMethod: 'whatsapp',
         items: [{ productId: 1, quantity: 2, size: 'M', color: 'Purple' }],
         total: 1,
         price: 1

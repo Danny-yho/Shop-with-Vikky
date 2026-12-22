@@ -31,19 +31,19 @@ function toggleTheme(button){
   });
 }
 const sampleProducts = [
-  {id:1,name:'Amara Purple Maxi Dress',slug:'amara-purple-maxi-dress',price:38500,category:'Dresses',images:['https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=900&q=80'],sizes:['XS','S','M','L','XL','XXL'],colors:['Purple'],stock:12,bestSeller:true},
-  {id:2,name:'Lagos Glam Two-Piece',slug:'lagos-glam-two-piece',price:42000,category:'Two-Piece Sets',images:['https://images.unsplash.com/photo-1566174053879-31528523f8ae?auto=format&fit=crop&w=900&q=80'],sizes:['S','M','L','XL'],colors:['Lavender','Black'],stock:8,featured:1,newArrival:true},
-  {id:3,name:'Zuri Satin Jumpsuit',slug:'zuri-satin-jumpsuit',price:36000,category:'Jumpsuits',images:['https://images.unsplash.com/photo-1568251188392-ae32fbee7c6d?auto=format&fit=crop&w=900&q=80'],sizes:['XS','S','M','L','XL'],colors:['Wine','Purple'],stock:5,newArrival:true},
-  {id:4,name:'Nneka Ankara Midi',slug:'nneka-ankara-midi',price:29500,category:'Ankara/Native Wear',images:['https://images.unsplash.com/photo-1589156288859-f0cb0d82b065?auto=format&fit=crop&w=900&q=80'],sizes:['S','M','L','XL','XXL'],colors:['Purple','Gold'],stock:14,bestSeller:true},
-  {id:5,name:'Velvet Evening Top',slug:'velvet-evening-top',price:18500,category:'Tops',images:['https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=900&q=80'],sizes:['S','M','L'],colors:['Black','Purple'],stock:20,newArrival:true},
-  {id:6,name:'Ayo Pleated Skirt',slug:'ayo-pleated-skirt',price:22000,category:'Skirts',images:['https://images.unsplash.com/photo-1583496661160-fb5886a0aaaa?auto=format&fit=crop&w=900&q=80'],sizes:['S','M','L','XL'],colors:['Lavender'],stock:9,featured:1},
-  {id:7,name:'Vikky Mini Luxury Bag',slug:'vikky-mini-luxury-bag',price:25000,category:'Bags & Accessories',images:['https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=900&q=80'],sizes:['One Size'],colors:['Purple'],stock:16,bestSeller:true},
-  {id:8,name:'Chioma Statement Dress',slug:'chioma-statement-dress',price:40500,category:'Dresses',images:['/images/tiktok-dress.avif'],sizes:['XS','S','M','L','XL'],colors:['Pink','Purple'],stock:7,newArrival:true},
-  {id:9,name:'Red Vikky Sneaker',slug:'red-vikky-sneaker',price:15000,category:'Footwear',images:['/images/vikky-red-shoe.jpg'],sizes:['36','37','38','39','40','41','42'],colors:['Red'],stock:15,bestSeller:true},
-  {id:10,name:'Floral Platform Heel',slug:'floral-platform-heel',price:11000,category:'Footwear',images:['/images/vikky-platform-shoe.jpg'],sizes:['36','37','38','39','40','41'],colors:['Blue','Floral'],stock:10,newArrival:true},
-  {id:11,name:'Vikky Red Shoulder Bag',slug:'vikky-red-shoulder-bag',price:16500,category:'Bags & Accessories',images:['/images/vikky-red-bag.jpg'],sizes:['One Size'],colors:['Red'],stock:12,newArrival:true},
-  {id:12,name:'Classic Heeled Mule',slug:'classic-heeled-mule',price:26500,category:'Footwear',images:['/images/vikky-blue-heel.jpg'],sizes:['36','37','38','39','40','41'],colors:['Blue','Red'],stock:8,bestSeller:true},
-  {id:13,name:'Vikky African Skin Top',slug:'vikky-african-skin-top',price:10500,category:'Tops',images:['/images/vikky-native-set.jpg'],sizes:['XS','S','M','L','XL','XXL'],colors:['White','Black'],stock:20,newArrival:true}
+  {id:1,name:'Ruby Curve Occasion Gown',slug:'amara-purple-maxi-dress',price:44500,category:'Dresses',images:['/images/catalog/gown-2.jpeg'],sizes:['XS','S','M','L','XL','XXL'],colors:['Purple'],stock:12,bestSeller:true},
+  {id:2,name:'Soft Pastel Shirt and Trouser Set',slug:'lagos-glam-two-piece',price:46500,category:'Two-Piece Sets',images:['/images/catalog/two-piece-2.jpeg'],sizes:['S','M','L','XL'],colors:['Lavender','Black'],stock:8,featured:1,newArrival:true},
+  {id:3,name:'Noir Sleeveless Wide-Leg Jumpsuit',slug:'zuri-satin-jumpsuit',price:38500,category:'Jumpsuits',images:['/images/catalog/jumpsuit-2.jpg'],sizes:['XS','S','M','L','XL'],colors:['Wine','Purple'],stock:5,newArrival:true},
+  {id:4,name:'Jade Adire Maxi Dress',slug:'nneka-ankara-midi',price:48500,category:'Ankara/Native Wear',images:['/images/catalog/native-2.jpg'],sizes:['S','M','L','XL','XXL'],colors:['Purple','Gold'],stock:14,bestSeller:true},
+  {id:5,name:'Lilac Fitted Long-Sleeve Top',slug:'velvet-evening-top',price:22500,category:'Tops',images:['/images/catalog/top-2.jpeg'],sizes:['S','M','L'],colors:['Black','Purple'],stock:20,newArrival:true},
+  {id:6,name:'Sunburst Ankara Maxi Skirt',slug:'ayo-pleated-skirt',price:23500,category:'Skirts',images:['/images/catalog/skirt-2.jpg'],sizes:['S','M','L','XL'],colors:['Lavender'],stock:9,featured:1},
+  {id:7,name:'Marigold Mini Shoulder Bag',slug:'vikky-mini-luxury-bag',price:28500,category:'Bags & Accessories',images:['/images/catalog/bag-2.jpeg'],sizes:['One Size'],colors:['Purple'],stock:16,bestSeller:true},
+  {id:8,name:'Sage and Rose Midi Gown',slug:'chioma-statement-dress',price:46500,category:'Dresses',images:['/images/catalog/gown-3.jpeg'],sizes:['XS','S','M','L','XL'],colors:['Pink','Purple'],stock:7,newArrival:true},
+  {id:9,name:'Classic Ankle-Strap Stiletto',slug:'red-vikky-sneaker',price:28500,category:'Footwear',images:['/images/catalog/footwear-2.jpeg'],sizes:['36','37','38','39','40','41','42'],colors:['Red'],stock:15,bestSeller:true},
+  {id:10,name:'Color Pop Slingback Heel',slug:'floral-platform-heel',price:27500,category:'Footwear',images:['/images/catalog/footwear-3.jpeg'],sizes:['36','37','38','39','40','41'],colors:['Blue','Floral'],stock:10,newArrival:true},
+  {id:11,name:'Jewel-Tone Top-Handle Bag',slug:'vikky-red-shoulder-bag',price:35500,category:'Bags & Accessories',images:['/images/catalog/bag-3.jpeg'],sizes:['One Size'],colors:['Red'],stock:12,newArrival:true},
+  {id:12,name:'Crystal Accent Evening Sandal',slug:'classic-heeled-mule',price:30500,category:'Footwear',images:['/images/catalog/footwear-4.jpeg'],sizes:['36','37','38','39','40','41'],colors:['Blue','Red'],stock:8,bestSeller:true},
+  {id:13,name:'Sky Blue Bow-Collar Peplum Blouse',slug:'vikky-african-skin-top',price:24500,category:'Tops',images:['/images/catalog/top-3.jpeg'],sizes:['XS','S','M','L','XL','XXL'],colors:['White','Black'],stock:20,newArrival:true}
 ];
 const cartKey='swv-cart', wishlistKey='swv-wishlist';
 const formatNGN=n=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:0}).format(Number(n||0));
@@ -63,7 +63,7 @@ function headerFooter(){
   document.querySelectorAll('[data-header]').forEach(el=>el.innerHTML=`
     <div class="announcement" data-announcement>“Style you love, delivered quickly and reliably.”</div>
     <nav class="navbar navbar-expand-lg sticky-top" aria-label="Main navigation"><div class="container">
-      <div class="navbar-brand-wrap"><a class="navbar-brand" href="/" aria-label="Go to the Shop with Vikky homepage" title="Click the logo to return to the homepage"><img src="/images/logo-full.png" alt="Shop with Vikky" width="83" height="54" decoding="async" fetchpriority="high" data-image-fallback></a><span class="navbar-brand-hint">Click the logo to return to the homepage</span></div>
+      <div class="navbar-brand-wrap"><a class="navbar-brand" href="/" aria-label="Go to the Shop with Vikky homepage" title="Click the logo to return to the homepage"><img class="vikky-brand-image" src="/images/vikky.jpeg" alt="Vikky" width="84" height="84" decoding="async" fetchpriority="high" data-image-fallback></a><span class="navbar-brand-hint">Click the logo to return to the homepage</span></div>
       <div class="navbar-tools"><button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode"><svg class="theme-moon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.2 15.4A8.4 8.4 0 0 1 8.6 3.8 8.7 8.7 0 1 0 20.2 15.4Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="theme-sun" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span class="visually-hidden">Toggle dark mode</span></button><button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation"><span class="navbar-toggler-icon"></span></button></div>
       <div class="collapse navbar-collapse" id="mainNav"><ul class="navbar-nav ms-auto align-items-lg-center">
       <li class="nav-item"><a class="nav-link" href="/shop.html">Shop</a></li><li class="nav-item"><a class="nav-link" href="/about.html">About</a></li><li class="nav-item"><a class="nav-link" href="/contact.html">Contact</a></li>
@@ -108,7 +108,16 @@ function productCard(p,index=0){
   return `<article class="product-card glass reveal"><div class="product-badges">${badges}</div><button class="wishlist-btn" data-wish="${p.id}" aria-label="${wishes.includes(p.id)?'Remove':'Add'} ${p.name} ${wishes.includes(p.id)?'from':'to'} wishlist" aria-pressed="${wishes.includes(p.id)}">${wishes.includes(p.id)?'♥':'♡'}</button><a href="/product.html?id=${p.id}"><div class="image-wrap"><img src="${image}" alt="${imageAlt}" loading="${loadingAttr}"${priorityAttr} decoding="async" width="600" height="750" data-image-fallback data-fallback-src="/images/product-placeholder.svg"></div><div class="product-card-body"><h3 class="h6">${p.name}</h3><div class="price">${formatNGN(p.price)}</div>${p.stock>0&&p.stock<=5?'<small class="stock-note">Almost gone</small>':''}</div></a></article>`;
 }
 async function loadProducts(){
-  const fetchCatalog=async()=>{const d=await api('/products?limit=50');return d.data||d.products||[]};
+  const fetchCatalog=async()=>{
+    const first=await api('/products?limit=50&page=1');
+    const products=first.data||first.products||[];
+    const pages=first.pagination?.pages||1;
+    if(pages<2)return products;
+    const remaining=await Promise.all(
+      Array.from({length:pages-1},(_,index)=>api(`/products?limit=50&page=${index+2}`))
+    );
+    return products.concat(...remaining.map(page=>page.data||page.products||[]));
+  };
   try{return await fetchCatalog()}
   catch{try{return await fetchCatalog()}catch{return sampleProducts}}
 }

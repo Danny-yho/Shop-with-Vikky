@@ -40,6 +40,8 @@ img { max-width:100%; } button,input,select,textarea { font:inherit; }
 .skip-link { position:absolute; left:-9999px; } .skip-link:focus { left:1rem; top:1rem; z-index:9999; background:white; padding:.75rem; }
 .announcement { background:var(--purple-950); color:white; text-align:center; padding:.45rem 1rem; font-size:.82rem; }
 .navbar-brand img { height:54px; width:auto; }
+.navbar-brand img.vikky-brand-image, .vikky-brand-image { width:84px; height:84px; border-radius:50%; object-fit:cover; object-position:center 24%; }
+.vikky-brand-image.admin-login-logo { width:92px; height:92px; }
 .navbar-brand-wrap { display:flex; flex:0 0 auto; flex-direction:column; align-items:center; }
 .navbar-brand-wrap .navbar-brand { margin-right:0; }
 .navbar-brand-hint { max-width:160px; color:var(--purple-900); font-size:.62rem; font-weight:600; line-height:1.15; text-align:center; }

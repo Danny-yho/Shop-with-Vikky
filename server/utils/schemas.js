@@ -51,7 +51,7 @@ module.exports = {
     }, {
       message: 'Each product size and color combination may only appear once'
     }),
-    paymentMethod: z.enum(['whatsapp', 'bank']).default('bank')
+    paymentMethod: z.enum(['whatsapp']).default('whatsapp')
   }),
   contact: z.object({
     name: z.string().trim().min(2).max(120),
@@ -64,5 +64,6 @@ module.exports = {
   orderStatus: z.object({
     status: z.enum(['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'])
   }),
+  markOrderPaid: z.object({ paymentStatus: z.literal('paid') }),
   settings: z.record(z.union([z.string().max(1000), z.number().finite()]))
 };
