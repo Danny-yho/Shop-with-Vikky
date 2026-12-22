@@ -1066,7 +1066,21 @@
       async function settings() {
         const d = await api("/api/admin/settings");
         document.getElementById("adminContent").innerHTML =
-          `<h1 class="h3">Settings</h1><form id="settingsForm" class="glass p-4 mt-3">${(d.settings || []).map((s) => `<label class="form-label text-capitalize">${s.key.replaceAll("_", " ")}</label><input class="form-control mb-3" name="${s.key}" value="${String(s.value).replaceAll('"', "&quot;")}">`).join("")}<button class="btn btn-glossy" type="submit">Save settings</button></form>`;
+          `<h1 class="h3">Settings</h1>
+          <form id="settingsForm" class="glass p-4 mt-3">${(d.settings || []).map((s) => `<label class="form-label text-capitalize">${s.key.replaceAll("_", " ")}</label><input class="form-control mb-3" name="${s.key}" value="${String(s.value).replaceAll('"', "&quot;")}">`).join("")}<button class="btn btn-glossy" type="submit">Save settings</button></form>
+          <section class="glass p-4 mt-4" aria-labelledby="changePasswordTitle">
+            <h2 id="changePasswordTitle" class="h5">Change password</h2>
+            <p class="small text-muted">Use at least 12 characters with an uppercase letter, lowercase letter, number, and symbol. Other admin sessions will be signed out.</p>
+            <form id="changePasswordForm">
+              <label class="form-label" for="currentPassword">Current password</label>
+              <input class="form-control mb-3" id="currentPassword" name="currentPassword" type="password" autocomplete="current-password" maxlength="200" required>
+              <label class="form-label" for="newPassword">New password</label>
+              <input class="form-control mb-3" id="newPassword" name="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="200" required>
+              <label class="form-label" for="confirmPassword">Confirm new password</label>
+              <input class="form-control mb-3" id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="200" required>
+              <button class="btn btn-outline-brand" type="submit">Update password</button>
+            </form>
+          </section>`;
         document.getElementById("settingsForm").onsubmit = async (e) => {
           e.preventDefault();
           const restore = setButtonLoading(
@@ -1079,6 +1093,27 @@
               body: JSON.stringify(Object.fromEntries(new FormData(e.target))),
             });
             toast("Settings saved");
+          } catch (error) {
+            toast(error.message);
+          } finally {
+            restore();
+          }
+        };
+        document.getElementById("changePasswordForm").onsubmit = async (e) => {
+          e.preventDefault();
+          if (!e.target.reportValidity()) return;
+          const restore = setButtonLoading(
+            e.target.querySelector('[type="submit"]'),
+            "Updating password…",
+          );
+          try {
+            const form = new FormData(e.target);
+            const result = await api("/api/admin/password", {
+              method: "PUT",
+              body: JSON.stringify(Object.fromEntries(form)),
+            });
+            e.target.reset();
+            toast(result.message);
           } catch (error) {
             toast(error.message);
           } finally {

@@ -1,15 +1,41 @@
 const jwt = require('jsonwebtoken');
+const db = require('../db');
 const config = require('../utils/config');
 
-function authenticate(req, res, next) {
+function clearAuthCookie(res) {
+  res.clearCookie('shop_auth', {
+    httpOnly: true,
+    secure: config.cookieSecure,
+    sameSite: config.cookieSameSite,
+    path: '/'
+  });
+}
+
+async function authenticate(req, res, next) {
   const token = req.cookies && req.cookies.shop_auth;
   if (!token) return res.status(401).json({ error: 'Authentication required' });
+  let payload;
   try {
-    req.user = jwt.verify(token, config.jwtSecret);
-    next();
+    payload = jwt.verify(token, config.jwtSecret);
   } catch {
-    res.clearCookie('shop_auth', { httpOnly: true, sameSite: config.cookieSameSite, secure: config.cookieSecure });
-    res.status(401).json({ error: 'Session is invalid or expired' });
+    clearAuthCookie(res);
+    return res.status(401).json({ error: 'Session is invalid or expired' });
+  }
+
+  try {
+    const user = await db.one(
+      'SELECT auth_version AS "authVersion" FROM users WHERE id = $1',
+      [payload.id]
+    );
+    const tokenVersion = Number(payload.authVersion || 0);
+    if (!user || !Number.isInteger(tokenVersion) || tokenVersion !== Number(user.authVersion)) {
+      clearAuthCookie(res);
+      return res.status(401).json({ error: 'Session is invalid or expired' });
+    }
+    req.user = payload;
+    return next();
+  } catch (error) {
+    return next(error);
   }
 }
 

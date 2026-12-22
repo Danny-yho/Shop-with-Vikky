@@ -13,17 +13,56 @@ const cookieOptions = {
 
 async function login(req, res) {
   const user = await db.one(
-    'SELECT id, name, email, password_hash, role FROM users WHERE LOWER(email) = LOWER($1)',
+    'SELECT id, name, email, password_hash, role, auth_version AS "authVersion" FROM users WHERE LOWER(email) = LOWER($1)',
     [req.body.email]
   );
   if (!user || !bcrypt.compareSync(req.body.password, user.password_hash)) {
     return res.status(401).json({ error: 'Invalid email or password' });
   }
-  const token = jwt.sign({ id: user.id, email: user.email, role: user.role }, config.jwtSecret, {
-    expiresIn: config.jwtExpiresIn
-  });
+  const token = jwt.sign({
+    id: user.id,
+    email: user.email,
+    role: user.role,
+    authVersion: Number(user.authVersion || 0)
+  }, config.jwtSecret, { expiresIn: config.jwtExpiresIn });
   res.cookie('shop_auth', token, cookieOptions);
   res.json({ user: { id: user.id, name: user.name, email: user.email, role: user.role } });
+}
+
+async function changePassword(req, res) {
+  const user = await db.one(
+    `SELECT id, email, password_hash, role, auth_version AS "authVersion"
+     FROM users WHERE id = $1`,
+    [req.user.id]
+  );
+  if (!user) return res.status(401).json({ error: 'Account no longer exists' });
+  if (!await bcrypt.compare(req.body.currentPassword, user.password_hash)) {
+    return res.status(400).json({ error: 'Current password is incorrect' });
+  }
+  if (await bcrypt.compare(req.body.newPassword, user.password_hash)) {
+    return res.status(400).json({ error: 'Choose a new password different from your current password' });
+  }
+
+  const authVersion = Number(user.authVersion || 0);
+  const passwordHash = await bcrypt.hash(req.body.newPassword, 12);
+  const updated = await db.one(
+    `UPDATE users SET password_hash = $1, auth_version = auth_version + 1
+     WHERE id = $2 AND auth_version = $3
+     RETURNING auth_version AS "authVersion"`,
+    [passwordHash, user.id, authVersion]
+  );
+  if (!updated) {
+    return res.status(409).json({ error: 'Your password changed in another session. Reload and try again.' });
+  }
+
+  const token = jwt.sign({
+    id: user.id,
+    email: user.email,
+    role: user.role,
+    authVersion: Number(updated.authVersion)
+  }, config.jwtSecret, { expiresIn: config.jwtExpiresIn });
+  res.cookie('shop_auth', token, cookieOptions);
+  res.json({ message: 'Password changed. Other admin sessions have been signed out.' });
 }
 
 function logout(req, res) {
@@ -37,4 +76,4 @@ async function me(req, res) {
   res.json({ user });
 }
 
-module.exports = { login, logout, me };
+module.exports = { login, changePassword, logout, me };

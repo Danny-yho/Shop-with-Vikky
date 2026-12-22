@@ -24,6 +24,18 @@ const product = z.object({
 
 module.exports = {
   login: z.object({ email: z.string().email().max(254), password: z.string().min(1).max(200) }),
+  changePassword: z.object({
+    currentPassword: z.string().min(1).max(200),
+    newPassword: z.string().min(12).max(200)
+      .regex(/[a-z]/, 'New password must contain a lowercase letter')
+      .regex(/[A-Z]/, 'New password must contain an uppercase letter')
+      .regex(/[0-9]/, 'New password must contain a number')
+      .regex(/[^A-Za-z0-9]/, 'New password must contain a symbol'),
+    confirmPassword: z.string().min(1).max(200)
+  }).refine((value) => value.newPassword === value.confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'New password and confirmation do not match'
+  }),
   product,
   category: z.object({
     name: z.string().trim().min(2).max(100),
