@@ -20,7 +20,9 @@ function issueToken(req, res) {
 
 function protect(req, res, next) {
   if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS' ||
-      (!req.path.startsWith('/api/admin') && req.path !== '/api/auth/logout')) return next();
+      (!req.path.startsWith('/api/admin') &&
+       req.path !== '/api/auth/logout' &&
+       req.path !== '/api/auth/change-password')) return next();
   const cookie = req.cookies && req.cookies.shop_csrf;
   const header = req.get('x-csrf-token');
   if (typeof cookie !== 'string' || !tokenPattern.test(cookie) ||

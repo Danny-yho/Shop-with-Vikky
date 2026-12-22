@@ -87,7 +87,28 @@
               required
             /><button class="btn btn-glossy w-100">Sign in</button>
           </form>
+          <p class="text-center mt-3 mb-0">
+            <a id="changePasswordLink" href="#change-password" aria-controls="loginPasswordChangeView" aria-expanded="false">Change password</a>
+          </p>
           <div id="loginError" class="text-danger mt-3"></div>
+          <div id="loginPasswordChangeView" class="mt-4 d-none">
+            <h2 class="h5">Change password</h2>
+            <p class="small text-muted">Verify your admin email and current password. The new password must contain at least 12 characters, including uppercase and lowercase letters, a number, and a symbol.</p>
+            <form id="loginPasswordChangeForm">
+              <label class="form-label" for="passwordChangeEmail">Admin email</label>
+              <input class="form-control mb-3" id="passwordChangeEmail" name="email" type="email" autocomplete="username" maxlength="254" required>
+              <label class="form-label" for="loginCurrentPassword">Current password</label>
+              <input class="form-control mb-3" id="loginCurrentPassword" name="currentPassword" type="password" autocomplete="current-password" maxlength="200" required>
+              <label class="form-label" for="loginNewPassword">New password</label>
+              <input class="form-control mb-3" id="loginNewPassword" name="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="200" required>
+              <label class="form-label" for="loginConfirmPassword">Confirm new password</label>
+              <input class="form-control mb-3" id="loginConfirmPassword" name="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="200" required>
+              <button class="btn btn-glossy w-100" type="submit">Update password</button>
+              <button class="btn btn-link w-100 mt-2" id="backToSignIn" type="button">Back to sign in</button>
+            </form>
+            <p id="passwordChangeError" class="text-danger mt-3" role="alert"></p>
+          </div>
+          <p id="passwordChangeSuccess" class="text-success mt-3" role="status" hidden></p>
         </div>
       </div>
     </main>
@@ -327,19 +348,41 @@
         return value.replace("/upload/", "/upload/f_auto,q_auto,w_800/");
       }
       async function api(path, options = {}) {
-        const headers = {
-          ...(options.body instanceof FormData
-            ? {}
-            : { "Content-Type": "application/json" }),
-          ...(csrf ? { "x-csrf-token": csrf } : {}),
+        const send = () => {
+          const headers = {
+            ...(options.body instanceof FormData
+              ? {}
+              : { "Content-Type": "application/json" }),
+            ...(csrf ? { "x-csrf-token": csrf } : {}),
+          };
+          return fetch((window.API_BASE || "") + path, {
+            cache: "no-store",
+            credentials: "include",
+            ...options,
+            headers: { ...headers, ...options.headers },
+          });
         };
-        const r = await fetch((window.API_BASE || "") + path, {
-          cache: "no-store",
-          credentials: "include",
-          ...options,
-          headers: { ...headers, ...options.headers },
-        });
-        const d = await r.json().catch(() => ({}));
+        let r = await send();
+        let d = await r.json().catch(() => ({}));
+        if (
+          r.status === 403 &&
+          d.error === "CSRF token missing or invalid" &&
+          path !== "/api/auth/csrf"
+        ) {
+          const tokenResponse = await fetch(
+            (window.API_BASE || "") + "/api/auth/csrf",
+            { cache: "no-store", credentials: "include" },
+          );
+          const tokenData = await tokenResponse.json().catch(() => ({}));
+          if (!tokenResponse.ok || typeof tokenData.csrfToken !== "string") {
+            throw new Error(
+              tokenData.error || "Could not refresh the security token. Reload and try again.",
+            );
+          }
+          csrf = tokenData.csrfToken;
+          r = await send();
+          d = await r.json().catch(() => ({}));
+        }
         if (!r.ok) throw new Error(d.error || "Request failed");
         return d;
       }
@@ -398,6 +441,58 @@
           showAdmin();
         } catch (err) {
           document.getElementById("loginError").textContent = err.message;
+          restore();
+        }
+      };
+      document.getElementById("changePasswordLink").onclick = (e) => {
+        e.preventDefault();
+        const loginForm = document.getElementById("loginForm");
+        document.getElementById("passwordChangeEmail").value =
+          loginForm.elements.email.value;
+        loginForm.classList.add("d-none");
+        document.getElementById("loginError").textContent = "";
+        document.getElementById("passwordChangeSuccess").hidden = true;
+        document.getElementById("changePasswordLink").classList.add("d-none");
+        e.currentTarget.setAttribute("aria-expanded", "true");
+        document.getElementById("loginPasswordChangeView").classList.remove("d-none");
+      };
+      document.getElementById("backToSignIn").onclick = () => {
+        document.getElementById("loginPasswordChangeForm").reset();
+        document.getElementById("loginPasswordChangeView").classList.add("d-none");
+        document.getElementById("loginForm").classList.remove("d-none");
+        const link = document.getElementById("changePasswordLink");
+        link.classList.remove("d-none");
+        link.setAttribute("aria-expanded", "false");
+        document.getElementById("passwordChangeError").textContent = "";
+      };
+      document.getElementById("loginPasswordChangeForm").onsubmit = async (e) => {
+        e.preventDefault();
+        if (!e.target.reportValidity()) return;
+        const restore = setButtonLoading(
+          e.target.querySelector('[type="submit"]'),
+          "Updating password…",
+        );
+        const form = new FormData(e.target);
+        const email = form.get("email");
+        document.getElementById("passwordChangeError").textContent = "";
+        try {
+          const result = await api("/api/auth/change-password", {
+            method: "PUT",
+            body: JSON.stringify(Object.fromEntries(form)),
+          });
+          e.target.reset();
+          document.getElementById("loginPasswordChangeView").classList.add("d-none");
+          document.getElementById("loginForm").classList.remove("d-none");
+          const link = document.getElementById("changePasswordLink");
+          link.classList.remove("d-none");
+          link.setAttribute("aria-expanded", "false");
+          document.getElementById("loginForm").elements.email.value = email;
+          const success = document.getElementById("passwordChangeSuccess");
+          success.textContent = result.message;
+          success.hidden = false;
+        } catch (error) {
+          document.getElementById("passwordChangeError").textContent = error.message;
+        } finally {
           restore();
         }
       };

@@ -147,6 +147,73 @@ test('password change endpoint requires a valid admin session and CSRF token', a
   }
 });
 
+test('login-page password change verifies the current credentials and CSRF token', async () => {
+  const originalOne = db.one;
+  const passwordHash = bcrypt.hashSync('CurrentPass!2026', 4);
+  let updateParams;
+  db.one = async (query, params) => {
+    if (query.startsWith('SELECT id, email, password_hash') && query.includes('LOWER(email)')) {
+      assert.equal(params[0], 'admin@example.com');
+      return {
+        id: 12,
+        email: 'admin@example.com',
+        password_hash: passwordHash,
+        role: 'admin',
+        authVersion: 0
+      };
+    }
+    updateParams = params;
+    return { authVersion: 1 };
+  };
+
+  try {
+    const csrfToken = 'b'.repeat(64);
+    const response = await request(app)
+      .put('/api/auth/change-password')
+      .set('Cookie', `shop_csrf=${csrfToken}`)
+      .set('X-CSRF-Token', csrfToken)
+      .send({
+        email: 'admin@example.com',
+        currentPassword: 'CurrentPass!2026',
+        newPassword: 'ReplacementPass!2026',
+        confirmPassword: 'ReplacementPass!2026'
+      });
+
+    assert.equal(response.status, 200);
+    assert.match(response.body.message, /sign in with your new password/i);
+    assert.equal(await bcrypt.compare('ReplacementPass!2026', updateParams[0]), true);
+    assert.equal((response.headers['set-cookie'] || []).some((cookie) => cookie.startsWith('shop_auth=')), false);
+  } finally {
+    db.one = originalOne;
+  }
+});
+
+test('login-page password change is rejected without CSRF protection', async () => {
+  const originalOne = db.one;
+  let databaseCalled = false;
+  db.one = async () => {
+    databaseCalled = true;
+    throw new Error('Database must not be queried without CSRF');
+  };
+
+  try {
+    const response = await request(app)
+      .put('/api/auth/change-password')
+      .send({
+        email: 'admin@example.com',
+        currentPassword: 'CurrentPass!2026',
+        newPassword: 'ReplacementPass!2026',
+        confirmPassword: 'ReplacementPass!2026'
+      });
+
+    assert.equal(response.status, 403);
+    assert.equal(response.body.error, 'CSRF token missing or invalid');
+    assert.equal(databaseCalled, false);
+  } finally {
+    db.one = originalOne;
+  }
+});
+
 test('password change rejects an incorrect current password without updating it', async () => {
   const originalOne = db.one;
   db.one = async () => ({

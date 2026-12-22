@@ -43,14 +43,7 @@ async function changePassword(req, res) {
     return res.status(400).json({ error: 'Choose a new password different from your current password' });
   }
 
-  const authVersion = Number(user.authVersion || 0);
-  const passwordHash = await bcrypt.hash(req.body.newPassword, 12);
-  const updated = await db.one(
-    `UPDATE users SET password_hash = $1, auth_version = auth_version + 1
-     WHERE id = $2 AND auth_version = $3
-     RETURNING auth_version AS "authVersion"`,
-    [passwordHash, user.id, authVersion]
-  );
+  const updated = await storeNewPassword(user, req.body.newPassword);
   if (!updated) {
     return res.status(409).json({ error: 'Your password changed in another session. Reload and try again.' });
   }
@@ -65,6 +58,37 @@ async function changePassword(req, res) {
   res.json({ message: 'Password changed. Other admin sessions have been signed out.' });
 }
 
+async function changePasswordFromLogin(req, res) {
+  const user = await db.one(
+    `SELECT id, email, password_hash, role, auth_version AS "authVersion"
+     FROM users WHERE LOWER(email) = LOWER($1)`,
+    [req.body.email]
+  );
+  if (!user || !await bcrypt.compare(req.body.currentPassword, user.password_hash)) {
+    return res.status(400).json({ error: 'Email or current password is incorrect' });
+  }
+  if (await bcrypt.compare(req.body.newPassword, user.password_hash)) {
+    return res.status(400).json({ error: 'Choose a new password different from your current password' });
+  }
+
+  const updated = await storeNewPassword(user, req.body.newPassword);
+  if (!updated) {
+    return res.status(409).json({ error: 'Your password changed in another session. Try again.' });
+  }
+  res.json({ message: 'Password changed. Sign in with your new password.' });
+}
+
+async function storeNewPassword(user, newPassword) {
+  const authVersion = Number(user.authVersion || 0);
+  const passwordHash = await bcrypt.hash(newPassword, 12);
+  return db.one(
+    `UPDATE users SET password_hash = $1, auth_version = auth_version + 1
+     WHERE id = $2 AND auth_version = $3
+     RETURNING auth_version AS "authVersion"`,
+    [passwordHash, user.id, authVersion]
+  );
+}
+
 function logout(req, res) {
   res.clearCookie('shop_auth', { httpOnly: true, secure: config.cookieSecure, sameSite: config.cookieSameSite, path: '/' });
   res.json({ message: 'Signed out' });
@@ -76,4 +100,4 @@ async function me(req, res) {
   res.json({ user });
 }
 
-module.exports = { login, changePassword, logout, me };
+module.exports = { login, changePassword, changePasswordFromLogin, logout, me };
