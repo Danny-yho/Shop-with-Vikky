@@ -16,46 +16,71 @@
           localStorage.getItem("swv_store_theme") === "dark" ? "dark" : "light";
       } catch (e) {}
     </script>
-    <link rel="stylesheet" href="/css/styles.css?v=4" />
+    <link rel="stylesheet" href="/css/styles.css?v=5" />
   </head>
-  <body>
+  <body class="order-confirmation-body">
     <div class="preloader">
       <img src="/images/loader-shopping-silhouette.png" alt="" />
     </div>
     <div data-header></div>
-    <main id="main" class="section">
+    <main id="main" class="section order-confirmation-page">
       <div class="container-main">
-        <div class="glass p-4 p-md-5 text-center">
-          <img class="empty-icon" src="/images/logo-icon.svg" alt="" />
-          <p class="eyebrow mt-3">Order confirmed</p>
-          <h1 class="h2">Your order is saved</h1>
-          <p id="orderText" class="lead"></p>
+        <div class="glass confirmation-card p-4 p-md-5 text-center">
+          <div class="confirmation-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="m5 12.5 4.5 4.5L19 7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <p class="eyebrow confirmation-eyebrow mt-3">Order confirmed</p>
+          <h1 class="confirmation-title">Your order is saved</h1>
+          <p id="orderText" class="confirmation-lead"></p>
           <section
             id="orderDetails"
-            class="glass p-3 p-md-4 mt-4 text-start"
+            class="glass confirmation-panel order-summary-panel p-3 p-md-4 mt-4 text-start"
             aria-live="polite"
             hidden
           >
-            <h2 class="h5">Your order update</h2>
-            <p><strong>Order reference:</strong> <span id="orderNumber"></span></p>
-            <p><strong>Status:</strong> <span id="orderStatus" class="badge text-bg-warning">Pending Payment</span></p>
-            <h3 class="h6 mt-4">Items in your order</h3>
+            <div class="order-summary-heading">
+              <h2 class="h5 mb-0">Your order update</h2>
+              <span class="order-summary-caption">Keep this reference for your records</span>
+            </div>
+            <div class="order-reference-row mt-3">
+              <div>
+                <span class="order-reference-label">Order reference</span>
+                <strong id="orderNumber" class="order-reference-number"></strong>
+              </div>
+              <span id="orderStatus" class="order-status-badge">Pending Payment</span>
+            </div>
+            <h3 class="h6 order-items-heading">Items in your order</h3>
             <ul id="orderItems" class="list-unstyled mb-3"></ul>
-            <p class="h5"><strong>Total:</strong> <span id="orderTotal"></span></p>
+            <p class="order-total-row"><strong>Total to transfer</strong><strong id="orderTotal"></strong></p>
             <p id="orderUpdateError" class="alert alert-warning mt-3 mb-0" role="status" hidden></p>
           </section>
-          <section class="glass p-3 p-md-4 mt-4 text-start" aria-labelledby="bankTransferTitle">
-            <h2 id="bankTransferTitle" class="h5">Bank Transfer Instructions</h2>
-            <div id="bankAccounts" class="row g-3 mt-1"></div>
-            <p class="small text-muted mt-3 mb-0">Please transfer the exact total to any of the accounts above, then send your payment receipt on WhatsApp for fast confirmation.</p>
+          <section class="glass confirmation-panel bank-transfer-panel p-3 p-md-4 mt-4 text-start" aria-labelledby="bankTransferTitle">
+            <div class="bank-transfer-heading">
+              <span class="bank-transfer-kicker">Secure your order</span>
+              <h2 id="bankTransferTitle" class="h4">Bank transfer details</h2>
+              <p class="mb-0">Choose any one of the accounts below to complete your payment.</p>
+            </div>
+            <div class="transfer-total-box mt-3" aria-live="polite">
+              <div>
+                <span class="transfer-total-label">Total amount to transfer</span>
+                <span class="transfer-total-caption">Transfer this exact amount</span>
+              </div>
+              <strong id="transferAmount">—</strong>
+            </div>
+            <div id="bankAccounts" class="row g-3 mt-2"></div>
+            <p class="transfer-helper-note mt-3 mb-0">
+              Please transfer the exact total to any of the accounts above, then send your payment receipt on WhatsApp for fast confirmation.
+            </p>
           </section>
-          <div class="d-flex justify-content-center gap-2 flex-wrap">
-            <a class="btn btn-glossy" href="/">Continue Shopping</a>
-            <a id="receiptWhatsApp" class="btn btn-outline-brand"
+          <div class="confirmation-actions d-flex justify-content-center gap-2 flex-wrap">
+            <a id="receiptWhatsApp" class="btn btn-glossy receipt-button"
               href="#"
               target="_blank"
               rel="noopener noreferrer"
               >Send Payment Receipt on WhatsApp</a>
+            <a class="btn btn-outline-brand" href="/">Continue Shopping</a>
             <a id="trackOrder" class="btn btn-outline-brand" href="/track.html">Track Order</a>
           </div>
         </div>
@@ -88,12 +113,12 @@
           updateError = document.getElementById("orderUpdateError"),
           receiptLink = document.getElementById("receiptWhatsApp"),
           formatAccountNumber = (value) =>
-            String(value).replace(/(\d{3})(?=\d)/g, "$1 ");
+            String(value).replace(/^(\d{3})(\d{3})(\d+)$/, "$1 $2 $3");
         const accountsHost = document.getElementById("bankAccounts");
         (window.BANK_ACCOUNTS || []).forEach((account, index) => {
           const card = document.createElement("div");
-          card.className = "col-md-4";
-          card.innerHTML = `<article class="glass p-3 h-100"><h3 class="h6">${account.bank}</h3><p class="mb-1"><strong>Account number</strong></p><div class="d-flex align-items-center justify-content-between gap-2"><span class="fw-semibold font-monospace">${formatAccountNumber(account.accountNumber)}</span><button class="btn btn-sm btn-outline-brand" type="button" data-copy-account="${index}">Copy</button></div><p class="small mt-2 mb-0"><strong>Account name:</strong> ${account.accountName}</p><span class="small text-success" role="status" data-copy-status="${index}"></span></article>`;
+          card.className = "col-12 col-sm-6 col-lg-4";
+          card.innerHTML = `<article class="bank-account-card h-100"><div class="bank-account-card-heading"><h3 class="bank-name">${account.bank}</h3><span class="bank-transfer-tag">Bank transfer</span></div><div class="bank-account-number-block"><span class="bank-field-label">Account number</span><div class="bank-number-row"><span class="bank-account-number font-monospace">${formatAccountNumber(account.accountNumber)}</span><button class="btn btn-sm btn-outline-brand bank-copy-button" type="button" data-copy-account="${index}" aria-label="Copy ${account.bank} account number">Copy</button></div></div><p class="bank-account-name mb-0"><span class="bank-field-label">Account name</span><strong>${account.accountName}</strong></p><span class="bank-copy-status" role="status" aria-live="polite" data-copy-status="${index}"></span></article>`;
           accountsHost.appendChild(card);
         });
         accountsHost.addEventListener("click", async (event) => {
@@ -105,11 +130,13 @@
           );
           try {
             await navigator.clipboard.writeText(account.accountNumber);
+            status.classList.remove("is-error");
             status.textContent = "Copied!";
             setTimeout(() => {
               status.textContent = "";
             }, 1800);
           } catch {
+            status.classList.add("is-error");
             status.textContent = "Copy failed. Please select and copy the account number.";
           }
         });
@@ -131,12 +158,17 @@
         document.getElementById("orderNumber").textContent = `#${order}`;
         const customer = savedOrder?.customer || {};
         const setOrder = (currentOrder) => {
-          document.getElementById("orderTotal").textContent =
-            formatNGN(currentOrder.total);
-          document.getElementById("orderStatus").textContent =
-            currentOrder.paymentStatus === "paid"
-              ? "Paid"
-              : "Pending Payment";
+          const formattedTotal = formatNGN(currentOrder.total);
+          document.getElementById("orderTotal").textContent = formattedTotal;
+          document.getElementById("transferAmount").textContent =
+            formattedTotal;
+          const statusBadge = document.getElementById("orderStatus");
+          statusBadge.textContent =
+            currentOrder.paymentStatus === "paid" ? "Paid" : "Pending Payment";
+          statusBadge.classList.toggle(
+            "is-paid",
+            currentOrder.paymentStatus === "paid",
+          );
           document.getElementById("orderItems").replaceChildren(
             ...(currentOrder.items || []).map((item) => {
               const row = document.createElement("li"),
