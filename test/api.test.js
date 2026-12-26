@@ -57,6 +57,7 @@ test('public catalog, order pricing, CSRF, and admin authentication', {
           email: 'shopper@example.com',
           phone: '+2348012345678',
           address: '12 Test Street, Lagos',
+          city: 'Lagos',
           state: 'Lagos'
         },
         paymentMethod: 'bank_transfer',

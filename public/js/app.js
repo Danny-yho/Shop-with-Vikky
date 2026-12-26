@@ -47,7 +47,17 @@ const sampleProducts = [
 ];
 const cartKey='swv-cart', wishlistKey='swv-wishlist';
 const formatNGN=n=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:0}).format(Number(n||0));
-async function api(path,options={}) { const r=await fetch(API+path,{cache:'no-store',headers:{'Content-Type':'application/json'},credentials:'include',...options}); if(!r.ok) throw new Error((await r.json().catch(()=>({}))).message||'Request failed'); return r.json(); }
+async function api(path,options={}) {
+  const r=await fetch(API+path,{cache:'no-store',headers:{'Content-Type':'application/json'},credentials:'include',...options});
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok) {
+    const details=Array.isArray(data.details)
+      ? data.details.map(detail=>detail.path ? `${detail.path}: ${detail.message}` : detail.message).filter(Boolean).join('; ')
+      : '';
+    throw new Error([data.error||data.message||`Request failed (HTTP ${r.status})`,details].filter(Boolean).join(': '));
+  }
+  return data;
+}
 function getCart(){try{return JSON.parse(localStorage.getItem(cartKey)||'[]')}catch{return[]}}
 function setCart(cart){localStorage.setItem(cartKey,JSON.stringify(cart)); updateCartCount()}
 function getWishlist(){try{return JSON.parse(localStorage.getItem(wishlistKey)||'[]')}catch{return[]}}
