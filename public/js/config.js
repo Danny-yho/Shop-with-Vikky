@@ -2,6 +2,11 @@
 // Empty means the storefront is served by Express and should call the same origin.
 window.VITE_API_URL = window.VITE_API_URL || '';
 window.REACT_APP_API_URL = window.REACT_APP_API_URL || window.VITE_API_URL;
+window.BANK_ACCOUNTS = Object.freeze([
+  Object.freeze({ bank: 'OPay', accountNumber: '7030660694', accountName: 'Stephen Victoria Anuoluwapo' }),
+  Object.freeze({ bank: 'PalmPay', accountNumber: '7030660694', accountName: 'Stephen Victoria Anuoluwapo' }),
+  Object.freeze({ bank: 'UBA', accountNumber: '2119815199', accountName: 'Stephen Victoria Anuoluwapo' })
+]);
 
 (function () {
   var configured = window.VITE_API_URL || window.REACT_APP_API_URL || '';

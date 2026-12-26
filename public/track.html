@@ -88,7 +88,10 @@
             );
             const alert = document.createElement("div");
             alert.className = "alert alert-light";
-            alert.textContent = `Order status: ${d.order.status} · Payment status: ${d.order.paymentStatus}`;
+            const status = d.order.paymentStatus === 'unpaid'
+              ? 'Pending Payment'
+              : d.order.status || d.order.paymentStatus;
+            alert.textContent = `Order status: ${status} · Payment status: ${d.order.paymentStatus}`;
             result.replaceChildren(alert);
           } catch (err) {
             const alert = document.createElement("div");

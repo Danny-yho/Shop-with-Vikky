@@ -60,6 +60,11 @@ CREATE TABLE IF NOT EXISTS orders (
   email TEXT NOT NULL,
   phone TEXT NOT NULL,
   address TEXT NOT NULL,
+  order_reference TEXT,
+  delivery_city TEXT NOT NULL DEFAULT '',
+  delivery_state TEXT NOT NULL DEFAULT '',
+  delivery_note TEXT NOT NULL DEFAULT '',
+  payment_method TEXT NOT NULL DEFAULT 'whatsapp',
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','confirmed','processing','shipped','delivered','cancelled')),
   payment_status TEXT NOT NULL DEFAULT 'unpaid' CHECK (payment_status IN ('unpaid','paid','failed','refunded')),
   payment_reference TEXT UNIQUE,
@@ -69,6 +74,12 @@ CREATE TABLE IF NOT EXISTS orders (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS order_reference TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_city TEXT NOT NULL DEFAULT '';
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_state TEXT NOT NULL DEFAULT '';
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_note TEXT NOT NULL DEFAULT '';
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_method TEXT NOT NULL DEFAULT 'whatsapp';
+CREATE UNIQUE INDEX IF NOT EXISTS orders_reference_unique_idx ON orders(order_reference);
 
 CREATE TABLE IF NOT EXISTS order_items (
   id SERIAL PRIMARY KEY,

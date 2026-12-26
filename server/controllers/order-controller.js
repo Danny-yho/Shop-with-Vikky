@@ -36,10 +36,15 @@ async function createOrder(input) {
     if (!Number.isSafeInteger(total)) throw Object.assign(new Error('Order total is invalid'), { status: 400 });
     const trackingCode = crypto.randomBytes(9).toString('hex').toUpperCase();
     const order = await tx.one(`INSERT INTO orders
-      (tracking_code, customer_name, email, phone, address, total, currency)
-      VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`, [
-      trackingCode, input.name, input.email, input.phone, input.address, total, 'NGN'
+      (tracking_code, customer_name, email, phone, address, delivery_city,
+       delivery_state, delivery_note, payment_method, total, currency)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`, [
+      trackingCode, input.name, input.email || '', input.phone, input.address,
+      input.city || '', input.state || '', input.notes || '', input.paymentMethod,
+      total, 'NGN'
     ]);
+    const reference = `VK-${String(order.id).padStart(4, '0')}`;
+    await tx.query('UPDATE orders SET order_reference=$1 WHERE id=$2', [reference, order.id]);
     for (const item of lines) {
       await tx.query(`INSERT INTO order_items
         (order_id, product_id, product_name, unit_price, quantity, line_total, selected_size, selected_color)
@@ -49,7 +54,8 @@ async function createOrder(input) {
       await tx.query('UPDATE products SET stock=stock-$1, updated_at=NOW() WHERE id=$2', [item.quantity, item.id]);
     }
     return {
-      orderId: order.id, trackingCode, subtotal, deliveryFee: shipping, total, currency: 'NGN',
+      orderId: order.id, trackingCode, orderNumber: reference, reference,
+      subtotal, deliveryFee: shipping, total, currency: 'NGN',
       items: lines.map((item) => ({
         productId: item.id, name: item.name, unitPrice: item.price, quantity: item.quantity,
         size: item.size, color: item.color, lineTotal: item.lineTotal
@@ -63,16 +69,22 @@ async function submitOrder(req, res) {
     name: req.body.customer.fullName,
     email: req.body.customer.email,
     phone: req.body.customer.phone,
-    address: `${req.body.customer.address}${req.body.customer.state ? `, ${req.body.customer.state}` : ''}${req.body.customer.notes ? ` | Note: ${req.body.customer.notes}` : ''}`,
+    address: req.body.customer.address,
+    city: req.body.customer.city,
     state: req.body.customer.state,
+    notes: req.body.customer.notes,
+    paymentMethod: req.body.paymentMethod,
     items: req.body.items
   };
   const order = await createOrder(input);
-  sendOrderConfirmation(order, input.email).catch(() => {});
+  if (input.email) sendOrderConfirmation(order, input.email).catch(() => {});
   res.status(201).json({
     order: {
-      orderNumber: order.trackingCode, subtotal: order.subtotal, deliveryFee: order.deliveryFee,
-      total: order.total, currency: order.currency, items: order.items
+      orderNumber: order.trackingCode, trackingCode: order.trackingCode,
+      reference: order.reference, subtotal: order.subtotal, deliveryFee: order.deliveryFee,
+      total: order.total, currency: order.currency, paymentMethod: input.paymentMethod,
+      status: 'pending', paymentStatus: 'unpaid',
+      items: order.items
     }
   });
 }

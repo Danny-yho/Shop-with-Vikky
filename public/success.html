@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Order received | Shop with Vikky</title>
+    <title>Order confirmed | Shop with Vikky</title>
     <meta name="theme-color" content="#3B0B73" />
     <link rel="icon" href="/images/logo-icon.svg" />
     <link
@@ -27,8 +27,8 @@
       <div class="container-main">
         <div class="glass p-4 p-md-5 text-center">
           <img class="empty-icon" src="/images/logo-icon.svg" alt="" />
-          <p class="eyebrow mt-3">Order received</p>
-          <h1 class="h2">Thank you for your order</h1>
+          <p class="eyebrow mt-3">Order confirmed</p>
+          <h1 class="h2">Your order is saved</h1>
           <p id="orderText" class="lead"></p>
           <section
             id="orderDetails"
@@ -37,26 +37,26 @@
             hidden
           >
             <h2 class="h5">Your order update</h2>
-            <p><strong>Order number:</strong> <span id="orderNumber"></span></p>
-            <p><strong>Order status:</strong> <span id="orderStatus">Loading…</span></p>
-            <p><strong>Payment status:</strong> <span id="paymentStatus">Loading…</span></p>
+            <p><strong>Order reference:</strong> <span id="orderNumber"></span></p>
+            <p><strong>Status:</strong> <span id="orderStatus" class="badge text-bg-warning">Pending Payment</span></p>
             <h3 class="h6 mt-4">Items in your order</h3>
             <ul id="orderItems" class="list-unstyled mb-3"></ul>
             <p class="h5"><strong>Total:</strong> <span id="orderTotal"></span></p>
-            <p id="nextStep" class="mb-0"></p>
             <p id="orderUpdateError" class="alert alert-warning mt-3 mb-0" role="status" hidden></p>
           </section>
+          <section class="glass p-3 p-md-4 mt-4 text-start" aria-labelledby="bankTransferTitle">
+            <h2 id="bankTransferTitle" class="h5">Bank Transfer Instructions</h2>
+            <div id="bankAccounts" class="row g-3 mt-1"></div>
+            <p class="small text-muted mt-3 mb-0">Please transfer the exact total to any of the accounts above, then send your payment receipt on WhatsApp for fast confirmation.</p>
+          </section>
           <div class="d-flex justify-content-center gap-2 flex-wrap">
-            <a class="btn btn-glossy" href="/shop.html">Continue Shopping</a
-            ><a
-              id="confirmWhatsApp"
-              class="btn btn-outline-brand"
+            <a class="btn btn-glossy" href="/">Continue Shopping</a>
+            <a id="receiptWhatsApp" class="btn btn-outline-brand"
               href="#"
               target="_blank"
               rel="noopener noreferrer"
-              hidden
-              >Confirm on WhatsApp</a
-            ><a id="trackOrder" class="btn btn-outline-brand" href="/track.html">Track Order</a>
+              >Send Payment Receipt on WhatsApp</a>
+            <a id="trackOrder" class="btn btn-outline-brand" href="/track.html">Track Order</a>
           </div>
         </div>
       </div>
@@ -72,7 +72,10 @@
       document.addEventListener("DOMContentLoaded", () => {
         const q = new URLSearchParams(location.search),
           order = q.get("order"),
-          method = q.get("method");
+          tracking = q.get("tracking"),
+          confirmation = order
+            ? sessionStorage.getItem(`swv-order-${order}`)
+            : null;
         const orderText = document.getElementById("orderText");
         if (!order) {
           orderText.textContent =
@@ -82,89 +85,119 @@
 
         const details = document.getElementById("orderDetails"),
           trackLink = document.getElementById("trackOrder"),
-          updateError = document.getElementById("orderUpdateError");
+          updateError = document.getElementById("orderUpdateError"),
+          receiptLink = document.getElementById("receiptWhatsApp"),
+          formatAccountNumber = (value) =>
+            String(value).replace(/(\d{3})(?=\d)/g, "$1 ");
+        const accountsHost = document.getElementById("bankAccounts");
+        (window.BANK_ACCOUNTS || []).forEach((account, index) => {
+          const card = document.createElement("div");
+          card.className = "col-md-4";
+          card.innerHTML = `<article class="glass p-3 h-100"><h3 class="h6">${account.bank}</h3><p class="mb-1"><strong>Account number</strong></p><div class="d-flex align-items-center justify-content-between gap-2"><span class="fw-semibold font-monospace">${formatAccountNumber(account.accountNumber)}</span><button class="btn btn-sm btn-outline-brand" type="button" data-copy-account="${index}">Copy</button></div><p class="small mt-2 mb-0"><strong>Account name:</strong> ${account.accountName}</p><span class="small text-success" role="status" data-copy-status="${index}"></span></article>`;
+          accountsHost.appendChild(card);
+        });
+        accountsHost.addEventListener("click", async (event) => {
+          const button = event.target.closest("[data-copy-account]");
+          if (!button) return;
+          const account = window.BANK_ACCOUNTS[Number(button.dataset.copyAccount)];
+          const status = accountsHost.querySelector(
+            `[data-copy-status="${button.dataset.copyAccount}"]`,
+          );
+          try {
+            await navigator.clipboard.writeText(account.accountNumber);
+            status.textContent = "Copied!";
+            setTimeout(() => {
+              status.textContent = "";
+            }, 1800);
+          } catch {
+            status.textContent = "Copy failed. Please select and copy the account number.";
+          }
+        });
         details.hidden = false;
         document.getElementById("orderNumber").textContent = order;
         orderText.textContent =
-          "We’ve received your order. Keep this number and use the tracking link below to check its progress.";
-        document.getElementById("nextStep").textContent =
-          method === "whatsapp"
-            ? "Your order is saved. Use Confirm on WhatsApp to send the order details to the shop and arrange payment."
-            : "Use Track Order whenever you want to check the latest order and payment status.";
-        trackLink.href = `/track.html?order=${encodeURIComponent(order)}`;
-        const confirmWhatsApp = document.getElementById("confirmWhatsApp");
-        if (method === "whatsapp") {
-          const message = encodeURIComponent(
-            `Hello Shop with Vikky, please confirm order ${order}. I placed this order on your website.`,
-          );
-          confirmWhatsApp.href = `https://wa.me/2347030660694?text=${message}`;
-          confirmWhatsApp.hidden = false;
+          "Your order has been saved. Transfer the exact total to any account above, then send your receipt for manual confirmation.";
+        trackLink.href = tracking
+          ? `/track.html?order=${encodeURIComponent(tracking)}`
+          : "/track.html";
+        let savedOrder = null;
+        try {
+          savedOrder = confirmation ? JSON.parse(confirmation) : null;
+        } catch {
+          updateError.hidden = false;
+          updateError.textContent =
+            "Saved confirmation details could not be read. Your order reference is shown; use Track Order to retrieve the items.";
         }
-
-        const statusLabels = {
-          pending: "Received — awaiting confirmation",
-          confirmed: "Confirmed",
-          processing: "Being prepared",
-          shipped: "Shipped",
-          delivered: "Delivered",
-          cancelled: "Cancelled",
-        };
-        const paymentLabels = {
-          unpaid: "Awaiting payment",
-          paid: "Paid",
-          failed: "Payment failed",
-          refunded: "Refunded",
-        };
-        api(`/orders/track/${encodeURIComponent(order)}`)
-          .then(({ order: currentOrder }) => {
-            if (!currentOrder) throw new Error("Order details were not returned.");
-            document.getElementById("orderStatus").textContent =
-              statusLabels[currentOrder.status] || currentOrder.status;
-            document.getElementById("paymentStatus").textContent =
-              paymentLabels[currentOrder.paymentStatus] ||
-              currentOrder.paymentStatus;
-            document.getElementById("orderTotal").textContent =
-              formatNGN(currentOrder.total);
-
-            const items = document.getElementById("orderItems");
-            (currentOrder.items || []).forEach((item) => {
+        document.getElementById("orderNumber").textContent = `#${order}`;
+        const customer = savedOrder?.customer || {};
+        const setOrder = (currentOrder) => {
+          document.getElementById("orderTotal").textContent =
+            formatNGN(currentOrder.total);
+          document.getElementById("orderStatus").textContent =
+            currentOrder.paymentStatus === "paid"
+              ? "Paid"
+              : "Pending Payment";
+          document.getElementById("orderItems").replaceChildren(
+            ...(currentOrder.items || []).map((item) => {
               const row = document.createElement("li"),
                 options = [item.size, item.color].filter(Boolean).join(" · ");
-              row.className = "d-flex justify-content-between gap-3 py-2 border-bottom";
+              row.className =
+                "d-flex justify-content-between gap-3 py-2 border-bottom";
               row.textContent = `${item.quantity} × ${item.name}${options ? ` (${options})` : ""} — ${formatNGN(item.lineTotal)}`;
-              items.appendChild(row);
+              return row;
+            }),
+          );
+          const address = [
+            customer.address,
+            [customer.city, customer.state].filter(Boolean).join(", "),
+            customer.notes ? `Delivery note: ${customer.notes}` : "",
+          ]
+            .filter(Boolean)
+            .join(" | ");
+          const itemLines = (currentOrder.items || [])
+            .map((item) => {
+              const options = [item.size, item.color].filter(Boolean).join(", ");
+              return `- ${item.quantity} x ${item.name}${options ? ` (${options})` : ""} — ${formatNGN(item.lineTotal)}`;
+            })
+            .join("\n");
+          const message = [
+            `Hello Shop with Vikky, I am sending payment proof for order ${order}.`,
+            `Customer: ${customer.fullName || ""}`,
+            `Phone: ${customer.phone || ""}`,
+            `Delivery address: ${address || "Please contact me for delivery details."}`,
+            "Order items:",
+            itemLines || "Please check the items on my order.",
+            `Total: ${formatNGN(currentOrder.total)}`,
+            "I am ready to send my payment proof. Please confirm receipt.",
+          ].join("\n");
+          receiptLink.href = `${WHATSAPP}?text=${encodeURIComponent(message)}`;
+        };
+        receiptLink.href = `${WHATSAPP}?text=${encodeURIComponent(
+          `Hello Shop with Vikky, I am sending payment proof for order ${order}. Please confirm receipt.`,
+        )}`;
+        if (savedOrder) {
+          setOrder(savedOrder);
+        } else {
+          updateError.hidden = false;
+          updateError.textContent =
+            "Order details from this checkout are not available in this browser. Use your order reference and tracking number when contacting the shop.";
+          document.getElementById("orderTotal").textContent =
+            "See your order details on Track Order";
+        }
+        if (tracking) {
+          api(`/orders/track/${encodeURIComponent(tracking)}`)
+            .then(({ order: currentOrder }) => {
+              if (!currentOrder) throw new Error("Order details were not returned.");
+              setOrder({ ...savedOrder, ...currentOrder });
+            })
+            .catch(() => {
+              if (!savedOrder) {
+                updateError.hidden = false;
+                updateError.textContent =
+                  "We couldn't load order items right now. Your order reference is saved above; try Track Order again.";
+              }
             });
-            if (!currentOrder.items || !currentOrder.items.length) {
-              const row = document.createElement("li");
-              row.textContent = "Order items are temporarily unavailable.";
-              items.appendChild(row);
-            }
-            if (method === "whatsapp") {
-              const detail = (currentOrder.items || [])
-                .map(
-                  (item) =>
-                    `${item.quantity} × ${item.name}${item.size || item.color ? ` (${[item.size, item.color].filter(Boolean).join(", ")})` : ""}`,
-                )
-                .join("\n");
-              const message = encodeURIComponent(
-                `Hello Shop with Vikky, please confirm order ${order}.\n${detail}\nTotal: ${formatNGN(currentOrder.total)}`,
-              );
-              confirmWhatsApp.href =
-                `https://wa.me/2347030660694?text=${message}`;
-              confirmWhatsApp.hidden = false;
-            }
-          })
-          .catch(() => {
-            updateError.hidden = false;
-            updateError.textContent =
-              "We couldn’t load the latest order details. Your order number is saved above; try Track Order again in a moment.";
-            document.getElementById("orderStatus").textContent =
-              "Status temporarily unavailable";
-            document.getElementById("paymentStatus").textContent =
-              "Status temporarily unavailable";
-            document.getElementById("orderTotal").textContent =
-              "Temporarily unavailable";
-          });
+        }
       });
     </script>
   </body>

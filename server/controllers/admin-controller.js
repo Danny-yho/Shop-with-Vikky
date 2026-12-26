@@ -119,8 +119,32 @@ async function deleteCategory(req, res) {
 }
 
 async function listOrders(req, res) {
-  const orders = await db.many(`SELECT id, tracking_code AS "trackingCode", customer_name AS "customerName", email, phone, address, status, payment_status AS "paymentStatus", payment_reference AS "paymentReference", total, currency, created_at AS "createdAt" FROM orders ORDER BY created_at DESC LIMIT 200`);
-  res.json({ orders });
+  const orders = await db.many(`SELECT id, order_reference AS "reference",
+    tracking_code AS "trackingCode", customer_name AS "customerName", email, phone,
+    address, delivery_city AS "deliveryCity", delivery_state AS "deliveryState",
+    delivery_note AS "deliveryNote", payment_method AS "paymentMethod", status,
+    payment_status AS "paymentStatus", payment_reference AS "paymentReference",
+    total, currency, created_at AS "createdAt"
+    FROM orders ORDER BY created_at DESC LIMIT 200`);
+  if (!orders.length) return res.json({ orders: [] });
+  const items = await db.many(`SELECT order_id AS "orderId", product_name AS name,
+    unit_price AS "unitPrice", quantity, line_total AS "lineTotal",
+    selected_size AS size, selected_color AS color
+    FROM order_items WHERE order_id = ANY($1::int[]) ORDER BY id`, [
+    orders.map((order) => order.id)
+  ]);
+  const itemsByOrder = new Map();
+  for (const item of items) {
+    const orderItems = itemsByOrder.get(item.orderId) || [];
+    orderItems.push(item);
+    itemsByOrder.set(item.orderId, orderItems);
+  }
+  res.json({
+    orders: orders.map((order) => ({
+      ...order,
+      items: itemsByOrder.get(order.id) || []
+    }))
+  });
 }
 
 async function updateOrder(req, res) {

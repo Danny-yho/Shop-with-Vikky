@@ -1272,13 +1272,32 @@
             "cancelled",
           ],
           statusSelect = (o) =>
-            `<select class="form-select" data-status="${o.id}" aria-label="Update order status">${statuses.map((s) => `<option ${o.status === s ? "selected" : ""}>${s}</option>`).join("")}</select>`,
+            `<select class="form-select" data-status="${o.id}" data-previous="${o.status}" aria-label="Update order status">${statuses.map((status) => {
+              const label =
+                status === "pending"
+                  ? o.paymentStatus === "paid"
+                    ? "Confirmed"
+                    : "Pending Payment"
+                  : status.charAt(0).toUpperCase() + status.slice(1);
+              return `<option value="${status}" ${o.status === status ? "selected" : ""}>${label}</option>`;
+            }).join("")}</select>`,
           paymentControl = (o) =>
             o.paymentStatus === "unpaid" && o.status !== "cancelled"
               ? `<button class="btn btn-sm btn-outline-brand" type="button" data-mark-paid="${o.id}" data-order-number="${escapeHtml(o.trackingCode)}">Mark as paid</button>`
-              : `<span class="badge ${o.paymentStatus === "paid" ? "text-bg-success" : "text-bg-secondary"}">${escapeHtml(o.paymentStatus)}</span>`;
+              : `<span class="badge ${o.paymentStatus === "paid" ? "text-bg-success" : "text-bg-secondary"}">${o.paymentStatus === "paid" ? "Paid" : escapeHtml(o.paymentStatus)}</span>`,
+          orderDetails = (o) => {
+            const address = [
+              o.address,
+              [o.deliveryCity, o.deliveryState].filter(Boolean).join(", "),
+            ].filter(Boolean).join(" · ");
+            const itemList = (o.items || []).map((item) => {
+              const options = [item.size, item.color].filter(Boolean).join(", ");
+              return `<li>${Number(item.quantity)} × ${escapeHtml(item.name)}${options ? ` (${escapeHtml(options)})` : ""} — ₦${Number(item.lineTotal).toLocaleString("en-NG")}</li>`;
+            }).join("");
+            return `<details class="mt-2"><summary>Customer, delivery &amp; items</summary><div class="small mt-2"><p class="mb-1"><strong>Phone:</strong> ${escapeHtml(o.phone || "Not provided")}</p><p class="mb-1"><strong>Email:</strong> ${escapeHtml(o.email || "Not provided")}</p><p class="mb-1"><strong>Address:</strong> ${escapeHtml(address || "Not provided")}</p><p class="mb-1"><strong>Delivery note:</strong> ${escapeHtml(o.deliveryNote || "None")}</p><p class="mb-1"><strong>Payment:</strong> ${escapeHtml(o.paymentMethod === "bank_transfer" ? "Bank transfer" : o.paymentMethod || "Not recorded")}</p><strong>Items:</strong><ul class="mb-0">${itemList || "<li>Items unavailable</li>"}</ul></div></details>`;
+          };
         document.getElementById("adminContent").innerHTML =
-          `<div class="d-flex flex-wrap align-items-center justify-content-between gap-2"><h1 class="h3 mb-0">${heading}</h1>${filter !== "all" ? '<button id="allOrders" class="btn btn-outline-brand" type="button">View all orders</button>' : ""}</div>${list.length ? `<div class="glass p-3 mt-3 table-responsive admin-table-view"><table class="table"><thead><tr><th>Number</th><th>Customer</th><th>Total</th><th>Payment</th><th>Status</th></tr></thead><tbody>${list.map((o) => `<tr><td class="text-break">${o.trackingCode}</td><td class="text-break">${o.customerName}</td><td>₦${o.total.toLocaleString("en-NG")}</td><td>${paymentControl(o)}</td><td>${statusSelect(o)}</td></tr>`).join("")}</tbody></table></div><div class="admin-card-list admin-table-cards admin-cards-mobile-only">${list.map((o) => `<article class="admin-order-card glass"><div class="admin-card-top"><div class="admin-card-info"><h2 class="admin-card-title admin-card-code">${o.trackingCode}</h2><span class="admin-card-customer">${o.customerName}</span>${paymentControl(o)}</div><span class="admin-card-price">₦${o.total.toLocaleString("en-NG")}</span></div>${statusSelect(o)}</article>`).join("")}</div>` : `<div class="glass p-4 mt-3 text-center">${filter === "paid" ? "No paid orders yet." : filter === "pending" ? "No pending orders." : "No orders yet."}</div>`}`;
+          `<div class="d-flex flex-wrap align-items-center justify-content-between gap-2"><h1 class="h3 mb-0">${heading}</h1>${filter !== "all" ? '<button id="allOrders" class="btn btn-outline-brand" type="button">View all orders</button>' : ""}</div>${list.length ? `<div class="glass p-3 mt-3 table-responsive admin-table-view"><table class="table"><thead><tr><th>Reference</th><th>Customer</th><th>Total</th><th>Payment</th><th>Status</th></tr></thead><tbody>${list.map((o) => `<tr><td class="text-break">${escapeHtml(o.reference || o.trackingCode)}</td><td class="text-break"><strong>${escapeHtml(o.customerName)}</strong>${orderDetails(o)}</td><td>₦${Number(o.total).toLocaleString("en-NG")}</td><td>${paymentControl(o)}</td><td>${statusSelect(o)}</td></tr>`).join("")}</tbody></table></div><div class="admin-card-list admin-table-cards admin-cards-mobile-only">${list.map((o) => `<article class="admin-order-card glass"><div class="admin-card-top"><div class="admin-card-info"><h2 class="admin-card-title admin-card-code">${escapeHtml(o.reference || o.trackingCode)}</h2><span class="admin-card-customer">${escapeHtml(o.customerName)}</span>${paymentControl(o)}</div><span class="admin-card-price">₦${Number(o.total).toLocaleString("en-NG")}</span></div>${orderDetails(o)}${statusSelect(o)}</article>`).join("")}</div>` : `<div class="glass p-4 mt-3 text-center">${filter === "paid" ? "No paid orders yet." : filter === "pending" ? "No pending orders." : "No orders yet."}</div>`}`;
         const allOrdersButton = document.getElementById("allOrders");
         if (allOrdersButton)
           allOrdersButton.addEventListener("click", () => orders());

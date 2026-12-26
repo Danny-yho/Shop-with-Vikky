@@ -55,10 +55,11 @@ module.exports = {
   order: z.object({
     customer: z.object({
       fullName: z.string().trim().min(2).max(120),
-      email: z.string().email().max(254),
+      email: z.union([z.string().email().max(254), z.literal('')]).optional().default(''),
       phone: z.string().trim().min(7).max(30),
       address: z.string().trim().min(5).max(1000),
-      state: z.string().trim().min(2).max(50).optional().default(''),
+      city: z.string().trim().min(2).max(100),
+      state: z.string().trim().min(2).max(50),
       notes: z.string().trim().max(2000).optional().default('')
     }),
     items: z.array(z.object({
@@ -72,7 +73,7 @@ module.exports = {
     }, {
       message: 'Each product size and color combination may only appear once'
     }),
-    paymentMethod: z.enum(['whatsapp']).default('whatsapp')
+    paymentMethod: z.enum(['bank_transfer']).default('bank_transfer')
   }),
   contact: z.object({
     name: z.string().trim().min(2).max(120),
