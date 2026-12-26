@@ -13,7 +13,7 @@ const passwordChangeLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, st
 router.get('/csrf', issueToken);
 router.post('/login', loginLimiter, validate(schemas.login), asyncHandler(login));
 router.put('/change-password', passwordChangeLimiter, validate(schemas.loginPasswordChange), asyncHandler(changePasswordFromLogin));
-router.post('/logout', authenticate, logout);
+router.post('/logout', authenticate, asyncHandler(logout));
 router.get('/me', authenticate, asyncHandler(me));
 
 module.exports = router;

@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const request = require('supertest');
 const db = require('../server/db');
@@ -35,8 +36,10 @@ function responseMock() {
   };
 }
 
-test('login includes the current auth version in its session token', async () => {
+test('login creates a persistent session tied to the current password version', async () => {
   const originalOne = db.one;
+  const originalQuery = db.query;
+  let sessionParams;
   db.one = async () => ({
     id: 12,
     name: 'Shop Admin',
@@ -45,6 +48,10 @@ test('login includes the current auth version in its session token', async () =>
     role: 'admin',
     authVersion: 3
   });
+  db.query = async (query, params) => {
+    assert.match(query, /INSERT INTO admin_sessions/);
+    sessionParams = params;
+  };
 
   try {
     const response = responseMock();
@@ -52,18 +59,25 @@ test('login includes the current auth version in its session token', async () =>
       body: { email: 'admin@example.com', password: 'CurrentPass!2026' }
     }, response);
 
-    const claims = jwt.verify(response.cookies.shop_auth.value, config.jwtSecret);
-    assert.equal(claims.authVersion, 3);
+    const token = response.cookies.shop_auth.value;
+    assert.match(token, /^[0-9a-f]{64}$/);
+    assert.equal(sessionParams[0], crypto.createHash('sha256').update(token).digest('hex'));
+    assert.equal(sessionParams[1], 12);
+    assert.equal(sessionParams[2], 3);
+    assert.equal(response.cookies.shop_auth.options.maxAge, 365 * 24 * 60 * 60 * 1000);
     assert.equal(response.body.user.email, 'admin@example.com');
   } finally {
     db.one = originalOne;
+    db.query = originalQuery;
   }
 });
 
 test('password change verifies the current password and revokes older sessions', async () => {
   const originalOne = db.one;
+  const originalQuery = db.query;
   const passwordHash = bcrypt.hashSync('CurrentPass!2026', 4);
   let updateParams;
+  let sessionParams;
   db.one = async (query, params) => {
     if (query.startsWith('SELECT id, email, password_hash')) {
       return {
@@ -76,6 +90,10 @@ test('password change verifies the current password and revokes older sessions',
     }
     updateParams = params;
     return { authVersion: 1 };
+  };
+  db.query = async (query, params) => {
+    assert.match(query, /INSERT INTO admin_sessions/);
+    sessionParams = params;
   };
 
   try {
@@ -93,15 +111,17 @@ test('password change verifies the current password and revokes older sessions',
     assert.match(response.body.message, /other admin sessions have been signed out/i);
     assert.equal(await bcrypt.compare('ReplacementPass!2026', updateParams[0]), true);
     assert.match(updateParams[0], /^\$2/);
-    const claims = jwt.verify(response.cookies.shop_auth.value, config.jwtSecret);
-    assert.equal(claims.authVersion, 1);
+    assert.equal(sessionParams[2], 1);
+    assert.match(response.cookies.shop_auth.value, /^[0-9a-f]{64}$/);
   } finally {
     db.one = originalOne;
+    db.query = originalQuery;
   }
 });
 
 test('password change endpoint requires a valid admin session and CSRF token', async () => {
   const originalOne = db.one;
+  const originalQuery = db.query;
   const passwordHash = bcrypt.hashSync('CurrentPass!2026', 4);
   let updateParams;
   db.one = async (query, params) => {
@@ -120,6 +140,7 @@ test('password change endpoint requires a valid admin session and CSRF token', a
     updateParams = params;
     return { authVersion: 1 };
   };
+  db.query = async () => ({});
 
   try {
     const authToken = jwt.sign({
@@ -144,6 +165,7 @@ test('password change endpoint requires a valid admin session and CSRF token', a
     assert.match(response.headers['set-cookie'].join(';'), /shop_auth=/);
   } finally {
     db.one = originalOne;
+    db.query = originalQuery;
   }
 });
 
@@ -291,6 +313,60 @@ test('authentication accepts a session with the current password version', async
     assert.equal(request.user.authVersion, 0);
   } finally {
     db.one = originalOne;
+  }
+});
+
+test('authentication accepts and renews a persistent session token', async () => {
+  const originalOne = db.one;
+  const token = crypto.randomBytes(32).toString('hex');
+  let queryParams;
+  db.one = async (query, params) => {
+    assert.match(query, /FROM admin_sessions/);
+    queryParams = params;
+    return {
+      id: 12,
+      authVersion: 2,
+      currentAuthVersion: 2,
+      email: 'admin@example.com',
+      role: 'admin'
+    };
+  };
+
+  try {
+    const response = responseMock();
+    const request = { cookies: { shop_auth: token } };
+    let nextCalled = false;
+
+    await authenticate(request, response, () => { nextCalled = true; });
+
+    assert.equal(nextCalled, true);
+    assert.equal(request.user.id, 12);
+    assert.equal(request.authSessionHash, crypto.createHash('sha256').update(token).digest('hex'));
+    assert.equal(queryParams[0], request.authSessionHash);
+    assert.equal(response.cookies.shop_auth.value, token);
+    assert.equal(response.cookies.shop_auth.options.maxAge, 365 * 24 * 60 * 60 * 1000);
+  } finally {
+    db.one = originalOne;
+  }
+});
+
+test('logout deletes the persistent session and clears its cookie', async () => {
+  const originalQuery = db.query;
+  let deletedHash;
+  db.query = async (query, params) => {
+    assert.match(query, /DELETE FROM admin_sessions/);
+    deletedHash = params[0];
+  };
+
+  try {
+    const response = responseMock();
+    await authController.logout({ authSessionHash: 'session-hash' }, response);
+
+    assert.equal(deletedHash, 'session-hash');
+    assert.equal(response.clearedCookies[0].name, 'shop_auth');
+    assert.deepEqual(response.body, { message: 'Signed out' });
+  } finally {
+    db.query = originalQuery;
   }
 });
 

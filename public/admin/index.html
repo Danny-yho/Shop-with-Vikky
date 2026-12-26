@@ -19,7 +19,12 @@
     <link rel="stylesheet" href="/css/styles.css?v=4" />
   </head>
   <body class="marble-page">
-    <main id="loginView" class="section">
+    <main id="sessionLoading" class="section" aria-live="polite">
+      <div class="container-main text-center" style="max-width: 480px">
+        <p class="glass p-4 mb-0">Checking admin session…</p>
+      </div>
+    </main>
+    <main id="loginView" class="section d-none">
       <button
         class="theme-toggle admin-theme-toggle"
         type="button"
@@ -419,9 +424,28 @@
           await api("/api/auth/me");
           showAdmin();
         } catch {
+          document.getElementById("sessionLoading").classList.add("d-none");
           document.getElementById("loginView").classList.remove("d-none");
         }
       }
+      async function recheckAdminSession() {
+        try {
+          await api("/api/auth/me");
+          if (document.getElementById("loginView").classList.contains("d-none") === false) {
+            showAdmin();
+          }
+        } catch {
+          document.getElementById("adminView").classList.add("d-none");
+          document.getElementById("sessionLoading").classList.add("d-none");
+          document.getElementById("loginView").classList.remove("d-none");
+        }
+      }
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") recheckAdminSession();
+      });
+      window.addEventListener("pageshow", (event) => {
+        if (event.persisted) recheckAdminSession();
+      });
       document.getElementById("loginForm").onsubmit = async (e) => {
         e.preventDefault();
         const restore = setButtonLoading(
@@ -497,6 +521,7 @@
         }
       };
       async function showAdmin() {
+        document.getElementById("sessionLoading").classList.add("d-none");
         document.getElementById("loginView").classList.add("d-none");
         document.getElementById("adminView").classList.remove("d-none");
         const first = document.querySelector("[data-tab]");
@@ -614,7 +639,7 @@
         });
       }
       initProductModal();
-      async function products(filter = "all") {
+      async function products(filter = "all", categoryFilter = "all") {
         const host = document.getElementById("adminContent");
         const showLowStock = filter === "low-stock";
         try {
@@ -625,6 +650,17 @@
           const allProducts = productData.products || [],
             categories = categoryData.categories || [];
           host.innerHTML = `<div class="d-flex flex-wrap justify-content-between align-items-center gap-3"><div><h1 class="h3 mb-1">${showLowStock ? "Low stock products" : "Products"}</h1><p class="text-muted mb-0">${showLowStock ? "Showing products with 5 or fewer items in stock." : "Manage catalog details, visibility, and homepage placement."}</p></div><div class="d-flex gap-2">${showLowStock ? '<button id="allProducts" class="btn btn-outline-brand" type="button">View all products</button>' : ""}<button id="newProduct" class="btn btn-glossy" type="button">Add product</button></div></div><div class="glass p-3 mt-3"><div class="row g-3 align-items-end"><div class="col-md-8"><label class="form-label" for="productSearch">Search products</label><input id="productSearch" class="form-control" type="search" placeholder="Name, category, or slug"></div><div class="col-md-4"><label class="form-label" for="productStatusFilter">Show</label><select id="productStatusFilter" class="form-select"><option value="all">All products</option><option value="active">Active only</option><option value="inactive">Hidden only</option></select></div></div></div><div id="productNotice" class="mt-3" role="status" aria-live="polite"></div><div id="productTableHost"></div>`;
+          const filterRow = host.querySelector("#productStatusFilter").parentElement.parentElement;
+          filterRow.children[0].className = "col-md-5";
+          filterRow.children[1].className = "col-md-3";
+          const categoryColumn = document.createElement("div");
+          categoryColumn.className = "col-md-4";
+          categoryColumn.innerHTML = `<label class="form-label" for="productCategoryFilter">Category</label><select id="productCategoryFilter" class="form-select"><option value="all">All categories</option><option value="uncategorised">Uncategorised</option>${categories.map((category) => `<option value="${category.id}">${escapeHtml(category.name)}</option>`).join("")}</select>`;
+          filterRow.append(categoryColumn);
+          const categorySelect = document.getElementById("productCategoryFilter");
+          categorySelect.value = categoryFilter;
+          if (categorySelect.value !== categoryFilter) categorySelect.value = "all";
+          let selectedCategory = categorySelect.value;
           const tableHost = document.getElementById("productTableHost"),
             notice = document.getElementById("productNotice");
           const allProductsButton = document.getElementById("allProducts");
@@ -635,14 +671,21 @@
                 .getElementById("productSearch")
                 .value.trim()
                 .toLowerCase(),
-              status = document.getElementById("productStatusFilter").value;
+              status = document.getElementById("productStatusFilter").value,
+              selectedCategory = categorySelect.value;
             const visible = allProducts.filter((product) => {
               const matchesText =
                 `${product.name} ${product.slug} ${product.category || ""}`
                   .toLowerCase()
                   .includes(query);
+              const matchesCategory =
+                selectedCategory === "all" ||
+                (selectedCategory === "uncategorised"
+                  ? product.category_id == null
+                  : String(product.category_id) === selectedCategory);
               return (
                 matchesText &&
+                matchesCategory &&
                 (!showLowStock || product.stock <= 5) &&
                 (status === "all" ||
                   (status === "active") === Boolean(product.active))
@@ -660,6 +703,10 @@
               ? "Edit product"
               : "Add product";
             productModalBody.innerHTML = `<form id="productForm"><div class="row g-3"><div class="col-md-6"><label class="form-label" for="productName">Product name</label><input id="productName" class="form-control" required maxlength="160" value="${escapeHtml(product?.name || "")}"></div><div class="col-md-6"><label class="form-label" for="productSlug">Product URL slug</label><input id="productSlug" class="form-control" required maxlength="100" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value="${escapeHtml(product?.slug || "")}"><div class="form-text">Lowercase letters, numbers, and hyphens only.</div></div><div class="col-md-6"><label class="form-label" for="productCategory">Category</label><select id="productCategory" class="form-select"><option value="">Uncategorised</option>${categories.map((category) => `<option value="${category.id}" ${String(product?.category_id ?? "") === String(category.id) ? "selected" : ""}>${escapeHtml(category.name)}</option>`).join("")}</select></div><div class="col-md-3"><label class="form-label" for="productPrice">Price (₦)</label><input id="productPrice" class="form-control" type="number" min="0" step="1" required value="${product?.price ?? ""}"></div><div class="col-md-3"><label class="form-label" for="productComparePrice">Previous price (optional)</label><input id="productComparePrice" class="form-control" type="number" min="0" step="1" value="${product?.compare_at_price ?? ""}"></div><div class="col-12"><label class="form-label" for="productDescription">Description</label><textarea id="productDescription" class="form-control" rows="3" maxlength="5000">${escapeHtml(product?.description || "")}</textarea></div><div class="col-md-6"><label class="form-label" for="productImageUrl">Image URL</label><input id="productImageUrl" class="form-control" maxlength="1000" value="${escapeHtml(currentImage)}" placeholder="/uploads/image.jpg or https://..."></div><div class="col-md-6"><label class="form-label" for="productImageFile">Or upload an image</label><input id="productImageFile" class="form-control" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><div class="form-text">JPEG, PNG, WebP, or GIF; maximum size follows the server upload limit.</div></div><div class="col-12 d-flex align-items-center gap-3">${currentImage ? `<img id="productImagePreview" src="${escapeHtml(optimizeImage(currentImage))}" alt="Product image preview" width="72" height="88" class="rounded object-fit-cover" decoding="async">` : '<img id="productImagePreview" alt="Product image preview" width="72" height="88" class="rounded object-fit-cover d-none" decoding="async">'}<span id="imageUploadStatus" class="small" role="status"></span></div><div class="col-md-6"><label class="form-label" for="productSizes">Sizes</label><input id="productSizes" class="form-control" value="${escapeHtml(product?.sizes?.join(", ") || "")}" placeholder="XS, S, M, L"></div><div class="col-md-6"><label class="form-label" for="productColors">Colors</label><input id="productColors" class="form-control" value="${escapeHtml(product?.colors?.join(", ") || "")}" placeholder="Purple, Black"></div><div class="col-md-3"><label class="form-label" for="productStock">Stock</label><input id="productStock" class="form-control" type="number" min="0" step="1" required value="${product?.stock ?? 0}"></div><div class="col-12"><fieldset><legend class="h6">Visibility and placement</legend><div class="d-flex flex-wrap gap-3"><label><input id="productActive" type="checkbox" ${product?.active !== false ? "checked" : ""}> Visible in shop</label><label><input id="productFeatured" type="checkbox" ${product?.featured ? "checked" : ""}> Featured in shop sorting</label><label><input id="productNewArrival" type="checkbox" ${product?.newArrival ? "checked" : ""}> Show as a new arrival</label><label><input id="productBestSeller" type="checkbox" ${product?.bestSeller ? "checked" : ""}> Mark as a best seller</label></div><div class="form-text">Homepage shows up to four new arrivals and four best sellers. New arrivals are not repeated in the best-sellers section.</div></fieldset></div></div><p id="productFormError" class="text-danger mt-3 mb-0" role="alert"></p><div class="d-flex flex-wrap gap-2 mt-3"><button id="saveProduct" class="btn btn-glossy" type="submit">${editing ? "Save changes" : "Create product"}</button><button id="cancelProduct" class="btn btn-outline-brand" type="button">Cancel</button></div></form>`;
+            if (!editing && selectedCategory !== "all") {
+              document.getElementById("productCategory").value =
+                selectedCategory === "uncategorised" ? "" : selectedCategory;
+            }
             document.body.classList.add("admin-modal-open");
             productModal.hidden = false;
             const form = document.getElementById("productForm"),
@@ -750,7 +797,7 @@
                   },
                 );
                 closeProductModal();
-                await products();
+                await products(filter, selectedCategory);
               } catch (error) {
                 errorHost.textContent = error.message;
                 restoreSave();
@@ -767,6 +814,10 @@
           document
             .getElementById("productStatusFilter")
             .addEventListener("change", renderTable);
+          categorySelect.addEventListener("change", () => {
+            selectedCategory = categorySelect.value;
+            renderTable();
+          });
           tableHost.addEventListener("click", async (event) => {
             const button = event.target.closest("button");
             if (!button) return;

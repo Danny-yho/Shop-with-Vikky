@@ -1,5 +1,5 @@
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const db = require('../db');
 const config = require('../utils/config');
 
@@ -8,7 +8,7 @@ const cookieOptions = {
   secure: config.cookieSecure,
   sameSite: config.cookieSameSite,
   path: '/',
-  maxAge: 8 * 60 * 60 * 1000
+  maxAge: 365 * 24 * 60 * 60 * 1000
 };
 
 async function login(req, res) {
@@ -19,13 +19,7 @@ async function login(req, res) {
   if (!user || !bcrypt.compareSync(req.body.password, user.password_hash)) {
     return res.status(401).json({ error: 'Invalid email or password' });
   }
-  const token = jwt.sign({
-    id: user.id,
-    email: user.email,
-    role: user.role,
-    authVersion: Number(user.authVersion || 0)
-  }, config.jwtSecret, { expiresIn: config.jwtExpiresIn });
-  res.cookie('shop_auth', token, cookieOptions);
+  await createSession(user, res);
   res.json({ user: { id: user.id, name: user.name, email: user.email, role: user.role } });
 }
 
@@ -48,13 +42,7 @@ async function changePassword(req, res) {
     return res.status(409).json({ error: 'Your password changed in another session. Reload and try again.' });
   }
 
-  const token = jwt.sign({
-    id: user.id,
-    email: user.email,
-    role: user.role,
-    authVersion: Number(updated.authVersion)
-  }, config.jwtSecret, { expiresIn: config.jwtExpiresIn });
-  res.cookie('shop_auth', token, cookieOptions);
+  await createSession({ ...user, authVersion: updated.authVersion }, res);
   res.json({ message: 'Password changed. Other admin sessions have been signed out.' });
 }
 
@@ -89,8 +77,11 @@ async function storeNewPassword(user, newPassword) {
   );
 }
 
-function logout(req, res) {
-  res.clearCookie('shop_auth', { httpOnly: true, secure: config.cookieSecure, sameSite: config.cookieSameSite, path: '/' });
+async function logout(req, res) {
+  if (req.authSessionHash) {
+    await db.query('DELETE FROM admin_sessions WHERE token_hash = $1', [req.authSessionHash]);
+  }
+  res.clearCookie('shop_auth', cookieOptions);
   res.json({ message: 'Signed out' });
 }
 
@@ -98,6 +89,16 @@ async function me(req, res) {
   const user = await db.one('SELECT id, name, email, role FROM users WHERE id = $1', [req.user.id]);
   if (!user) return res.status(401).json({ error: 'Account no longer exists' });
   res.json({ user });
+}
+
+async function createSession(user, res) {
+  const token = crypto.randomBytes(32).toString('hex');
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  await db.query(
+    'INSERT INTO admin_sessions (token_hash, user_id, auth_version) VALUES ($1, $2, $3)',
+    [tokenHash, user.id, Number(user.authVersion || 0)]
+  );
+  res.cookie('shop_auth', token, cookieOptions);
 }
 
 module.exports = { login, changePassword, changePasswordFromLogin, logout, me };
