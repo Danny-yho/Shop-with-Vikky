@@ -17,6 +17,16 @@
       } catch (e) {}
     </script>
     <link rel="stylesheet" href="/css/styles.css?v=4" />
+    <style>
+      .product-group { border: 1px solid var(--lavender-200); }
+      .product-group > summary { cursor: pointer; justify-content: flex-start; list-style: none; }
+      .product-group > summary::-webkit-details-marker { display: none; }
+      .product-group > summary h2 { flex: 1; min-width: 0; }
+      .product-group > summary::after { flex: 0 0 1rem; content: "+"; color: var(--purple-700); font-weight: 700; text-align: right; }
+      .product-group[open] > summary::after { content: "-"; }
+      .product-group > summary:focus-visible { outline: 3px solid var(--purple-500); outline-offset: 3px; }
+      .product-group-count { box-sizing: border-box; flex: 0 0 3rem; text-align: center; font-variant-numeric: tabular-nums; }
+    </style>
   </head>
   <body class="marble-page">
     <main id="sessionLoading" class="section" aria-live="polite">
@@ -639,7 +649,11 @@
         });
       }
       initProductModal();
-      async function products(filter = "all", categoryFilter = "all") {
+      async function products(
+        filter = "all",
+        categoryFilter = "all",
+        expandedSectionIds = [],
+      ) {
         const host = document.getElementById("adminContent");
         const showLowStock = filter === "low-stock";
         try {
@@ -649,7 +663,7 @@
           ]);
           const allProducts = productData.products || [],
             categories = categoryData.categories || [];
-          host.innerHTML = `<div class="d-flex flex-wrap justify-content-between align-items-center gap-3"><div><h1 class="h3 mb-1">${showLowStock ? "Low stock products" : "Products"}</h1><p class="text-muted mb-0">${showLowStock ? "Showing products with 5 or fewer items in stock." : "Manage catalog details, visibility, and homepage placement."}</p></div><div class="d-flex gap-2">${showLowStock ? '<button id="allProducts" class="btn btn-outline-brand" type="button">View all products</button>' : ""}<button id="newProduct" class="btn btn-glossy" type="button">Add product</button></div></div><div class="glass p-3 mt-3"><div class="row g-3 align-items-end"><div class="col-md-8"><label class="form-label" for="productSearch">Search products</label><input id="productSearch" class="form-control" type="search" placeholder="Name, category, or slug"></div><div class="col-md-4"><label class="form-label" for="productStatusFilter">Show</label><select id="productStatusFilter" class="form-select"><option value="all">All products</option><option value="active">Active only</option><option value="inactive">Hidden only</option></select></div></div></div><div id="productNotice" class="mt-3" role="status" aria-live="polite"></div><div id="productTableHost"></div>`;
+          host.innerHTML = `<div class="d-flex flex-wrap justify-content-between align-items-center gap-3"><div><h1 class="h3 mb-1">${showLowStock ? "Low stock products" : "Products"}</h1><p class="text-muted mb-0">${showLowStock ? "Showing products with 5 or fewer items in stock." : "Manage catalog details, visibility, and homepage placement."}</p></div><div class="d-flex flex-wrap gap-2">${showLowStock ? '<button id="allProducts" class="btn btn-outline-brand" type="button">View all products</button>' : ""}<button id="expandProductSections" class="btn btn-outline-brand" type="button">Expand all</button><button id="collapseProductSections" class="btn btn-outline-brand" type="button">Collapse all</button><button id="newProduct" class="btn btn-glossy" type="button">Add product</button></div></div><div class="glass p-3 mt-3"><div class="row g-3 align-items-end"><div class="col-md-8"><label class="form-label" for="productSearch">Search products</label><input id="productSearch" class="form-control" type="search" placeholder="Name, category, or slug"></div><div class="col-md-4"><label class="form-label" for="productStatusFilter">Show</label><select id="productStatusFilter" class="form-select"><option value="all">All products</option><option value="active">Active only</option><option value="inactive">Hidden only</option></select></div></div></div><div id="productNotice" class="mt-3" role="status" aria-live="polite"></div><div id="productTableHost"></div>`;
           const filterRow = host.querySelector("#productStatusFilter").parentElement.parentElement;
           filterRow.children[0].className = "col-md-5";
           filterRow.children[1].className = "col-md-3";
@@ -663,10 +677,25 @@
           let selectedCategory = categorySelect.value;
           const tableHost = document.getElementById("productTableHost"),
             notice = document.getElementById("productNotice");
+          const categoryIds = new Set(categories.map((category) => String(category.id)));
+          const categoryNameById = new Map(
+            categories.map((category) => [String(category.id), category.name]),
+          );
+          let expandedSections = new Set(expandedSectionIds);
           const allProductsButton = document.getElementById("allProducts");
           if (allProductsButton)
             allProductsButton.addEventListener("click", () => products());
           const renderTable = () => {
+            const currentSections = [
+              ...tableHost.querySelectorAll("details[data-product-section]"),
+            ];
+            if (currentSections.length) {
+              expandedSections = new Set(
+                currentSections
+                  .filter((section) => section.open)
+                  .map((section) => section.dataset.productSection),
+              );
+            }
             const query = document
                 .getElementById("productSearch")
                 .value.trim()
@@ -674,15 +703,18 @@
               status = document.getElementById("productStatusFilter").value,
               selectedCategory = categorySelect.value;
             const visible = allProducts.filter((product) => {
+              const categoryName =
+                categoryNameById.get(String(product.category_id)) || "Uncategorized";
               const matchesText =
-                `${product.name} ${product.slug} ${product.category || ""}`
+                `${product.name} ${product.slug} ${categoryName}`
                   .toLowerCase()
                   .includes(query);
+              const productCategory = categoryIds.has(String(product.category_id))
+                ? String(product.category_id)
+                : "uncategorised";
               const matchesCategory =
                 selectedCategory === "all" ||
-                (selectedCategory === "uncategorised"
-                  ? product.category_id == null
-                  : String(product.category_id) === selectedCategory);
+                productCategory === selectedCategory;
               return (
                 matchesText &&
                 matchesCategory &&
@@ -691,11 +723,70 @@
                   (status === "active") === Boolean(product.active))
               );
             });
-            tableHost.innerHTML = visible.length
-              ? `<div class="glass p-3 mt-3 table-responsive admin-table-view"><table class="table align-middle"><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Homepage</th><th>Status</th><th>Actions</th></tr></thead><tbody>${visible.map((product) => `<tr><td><div class="d-flex align-items-center gap-2">${product.image_url ? `<img src="${escapeHtml(optimizeImage(mediaUrl(product.image_url)))}" alt="" width="48" height="56" class="rounded object-fit-cover" loading="lazy" decoding="async">` : ""}<span>${escapeHtml(product.name)}</span></div></td><td>${escapeHtml(product.category || "Uncategorised")}</td><td>₦${Number(product.price).toLocaleString("en-NG")}</td><td>${product.stock}</td><td>${product.newArrival ? "New arrival" : product.bestSeller ? "Best seller" : product.featured ? "Featured in shop" : "Shop only"}</td><td><span class="badge ${product.active ? "text-bg-success" : "text-bg-secondary"}">${product.active ? "Active" : "Hidden"}</span></td><td><div class="d-flex flex-wrap gap-2"><button class="btn btn-sm btn-outline-brand" type="button" data-edit-product="${product.id}">Edit</button><button class="btn btn-sm btn-outline-brand" type="button" data-toggle-product="${product.id}">${product.active ? "Hide" : "Activate"}</button><button class="btn btn-sm btn-outline-danger" type="button" data-delete-product="${product.id}">Delete</button></div></td></tr>`).join("")}</tbody></table></div><div class="admin-card-list admin-table-cards admin-cards-mobile-only">${visible.map((product) => `<article class="admin-product-card glass"><div class="admin-card-top"><img class="admin-card-thumb" src="${escapeHtml(optimizeImage(mediaUrl(product.image_url)) || "/images/product-placeholder.svg")}" alt="" width="56" height="56" loading="lazy" decoding="async" data-image-fallback><h2 class="admin-card-title">${escapeHtml(product.name)}</h2><span class="admin-card-cat">${escapeHtml(product.category || "Uncategorised")}</span></div><div class="admin-card-meta"><span class="admin-card-price">₦${Number(product.price).toLocaleString("en-NG")}</span><span class="admin-card-stock">In stock: ${product.stock}</span></div><div class="admin-card-tags"><span class="badge ${product.active ? "text-bg-success" : "text-bg-secondary"}">${product.active ? "Active" : "Hidden"}</span><span class="admin-card-placement">${product.newArrival ? "New arrival" : product.bestSeller ? "Best seller" : product.featured ? "Featured in shop" : "Shop only"}</span></div><div class="admin-card-actions"><button class="btn btn-sm btn-outline-brand" type="button" data-edit-product="${product.id}">Edit</button><button class="btn btn-sm btn-outline-brand" type="button" data-toggle-product="${product.id}">${product.active ? "Hide" : "Unhide"}</button><button class="btn btn-sm btn-outline-danger" type="button" data-delete-product="${product.id}">Delete</button></div></article>`).join("")}</div>`
-              : '<div class="glass p-4 mt-3 text-center">No products match this filter.</div>';
+            const hideEmptySections =
+              Boolean(query) ||
+              selectedCategory !== "all" ||
+              status !== "all" ||
+              showLowStock;
+            const productRows = (items) =>
+              items
+                .map(
+                  (product) =>
+                    `<tr><td><div class="d-flex align-items-center gap-2">${product.image_url ? `<img src="${escapeHtml(optimizeImage(mediaUrl(product.image_url)))}" alt="" width="48" height="56" class="rounded object-fit-cover" loading="lazy" decoding="async">` : ""}<span>${escapeHtml(product.name)}</span></div></td><td>${escapeHtml(categoryNameById.get(String(product.category_id)) || "Uncategorized")}</td><td>₦${Number(product.price).toLocaleString("en-NG")}</td><td>${Number(product.stock).toLocaleString("en-NG")}</td><td>${product.newArrival ? "New arrival" : product.bestSeller ? "Loved Best Seller" : product.featured ? "Featured in shop" : "Shop only"}</td><td><span class="badge ${product.active ? "text-bg-success" : "text-bg-secondary"}">${product.active ? "Active" : "Hidden"}</span></td><td><div class="d-flex flex-wrap gap-2"><button class="btn btn-sm btn-outline-brand" type="button" data-edit-product="${product.id}">Edit</button><button class="btn btn-sm btn-outline-brand" type="button" data-toggle-product="${product.id}">${product.active ? "Hide" : "Show"}</button><button class="btn btn-sm btn-outline-danger" type="button" data-delete-product="${product.id}">Delete</button></div></td></tr>`,
+                )
+                .join("");
+            const productCards = (items) =>
+              items
+                .map(
+                  (product) =>
+                    `<article class="admin-product-card glass"><div class="admin-card-top"><img class="admin-card-thumb" src="${escapeHtml(optimizeImage(mediaUrl(product.image_url)) || "/images/product-placeholder.svg")}" alt="" width="56" height="56" loading="lazy" decoding="async" data-image-fallback><h2 class="admin-card-title">${escapeHtml(product.name)}</h2><span class="admin-card-cat">${escapeHtml(categoryNameById.get(String(product.category_id)) || "Uncategorized")}</span></div><div class="admin-card-meta"><span class="admin-card-price">₦${Number(product.price).toLocaleString("en-NG")}</span><span class="admin-card-stock">In stock: ${Number(product.stock).toLocaleString("en-NG")}</span></div><div class="admin-card-tags"><span class="badge ${product.active ? "text-bg-success" : "text-bg-secondary"}">${product.active ? "Active" : "Hidden"}</span><span class="admin-card-placement">${product.newArrival ? "New arrival" : product.bestSeller ? "Loved Best Seller" : product.featured ? "Featured in shop" : "Shop only"}</span></div><div class="admin-card-actions"><button class="btn btn-sm btn-outline-brand" type="button" data-edit-product="${product.id}">Edit</button><button class="btn btn-sm btn-outline-brand" type="button" data-toggle-product="${product.id}">${product.active ? "Hide" : "Show"}</button><button class="btn btn-sm btn-outline-danger" type="button" data-delete-product="${product.id}">Delete</button></div></article>`,
+                )
+                .join("");
+            const productSection = (title, sectionId, items, addCategoryId) => {
+              if (hideEmptySections && !items.length) return "";
+              const addProductButton =
+                addCategoryId === undefined
+                  ? ""
+                  : `<button class="btn btn-sm btn-glossy mt-3" type="button" data-add-category-product="${escapeHtml(addCategoryId)}">Add product</button>`;
+              const contents = items.length
+                ? `<div class="table-responsive admin-table-view mt-3"><table class="table align-middle"><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Homepage</th><th>Status</th><th>Actions</th></tr></thead><tbody>${productRows(items)}</tbody></table></div><div class="admin-card-list admin-table-cards admin-cards-mobile-only">${productCards(items)}</div>`
+                : '<p class="text-muted mt-3 mb-0">No products in this section.</p>';
+              return `<details class="product-group glass p-3 mt-3" data-product-section="${escapeHtml(sectionId)}"><summary class="d-flex align-items-center justify-content-between gap-3"><h2 class="h5 mb-0">${escapeHtml(title)}</h2><span class="badge-featured product-group-count">${items.length}</span></summary><div class="product-group-content">${addProductButton}${contents}</div></details>`;
+            };
+            const categorySections = categories
+              .map((category) =>
+                productSection(
+                  category.name,
+                  `category-${category.id}`,
+                  visible.filter(
+                    (product) => String(product.category_id) === String(category.id),
+                  ),
+                  category.id,
+                ),
+              )
+              .join("");
+            const uncategorized = visible.filter(
+              (product) => !categoryIds.has(String(product.category_id)),
+            );
+            const newArrivals = visible.filter((product) => product.newArrival);
+            const bestSellers = visible.filter((product) => product.bestSeller);
+            const sections = [
+              categorySections,
+              productSection("Uncategorized", "uncategorized", uncategorized),
+              productSection("New Arrivals", "new-arrivals", newArrivals),
+              productSection("Loved Best Sellers", "loved-best-sellers", bestSellers),
+            ].join("");
+            tableHost.innerHTML =
+              sections ||
+              '<div class="glass p-4 mt-3 text-center">No products match this filter.</div>';
+            tableHost
+              .querySelectorAll("details[data-product-section]")
+              .forEach((section) => {
+                section.open =
+                  Boolean(query) || expandedSections.has(section.dataset.productSection);
+              });
           };
-          const openForm = (product = null) => {
+          const openForm = (product = null, categoryId = undefined) => {
             const editing = Boolean(product),
               currentImage = product?.image_url || "";
             modalReturnFocus = document.activeElement;
@@ -703,9 +794,18 @@
               ? "Edit product"
               : "Add product";
             productModalBody.innerHTML = `<form id="productForm"><div class="row g-3"><div class="col-md-6"><label class="form-label" for="productName">Product name</label><input id="productName" class="form-control" required maxlength="160" value="${escapeHtml(product?.name || "")}"></div><div class="col-md-6"><label class="form-label" for="productSlug">Product URL slug</label><input id="productSlug" class="form-control" required maxlength="100" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value="${escapeHtml(product?.slug || "")}"><div class="form-text">Lowercase letters, numbers, and hyphens only.</div></div><div class="col-md-6"><label class="form-label" for="productCategory">Category</label><select id="productCategory" class="form-select"><option value="">Uncategorised</option>${categories.map((category) => `<option value="${category.id}" ${String(product?.category_id ?? "") === String(category.id) ? "selected" : ""}>${escapeHtml(category.name)}</option>`).join("")}</select></div><div class="col-md-3"><label class="form-label" for="productPrice">Price (₦)</label><input id="productPrice" class="form-control" type="number" min="0" step="1" required value="${product?.price ?? ""}"></div><div class="col-md-3"><label class="form-label" for="productComparePrice">Previous price (optional)</label><input id="productComparePrice" class="form-control" type="number" min="0" step="1" value="${product?.compare_at_price ?? ""}"></div><div class="col-12"><label class="form-label" for="productDescription">Description</label><textarea id="productDescription" class="form-control" rows="3" maxlength="5000">${escapeHtml(product?.description || "")}</textarea></div><div class="col-md-6"><label class="form-label" for="productImageUrl">Image URL</label><input id="productImageUrl" class="form-control" maxlength="1000" value="${escapeHtml(currentImage)}" placeholder="/uploads/image.jpg or https://..."></div><div class="col-md-6"><label class="form-label" for="productImageFile">Or upload an image</label><input id="productImageFile" class="form-control" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><div class="form-text">JPEG, PNG, WebP, or GIF; maximum size follows the server upload limit.</div></div><div class="col-12 d-flex align-items-center gap-3">${currentImage ? `<img id="productImagePreview" src="${escapeHtml(optimizeImage(currentImage))}" alt="Product image preview" width="72" height="88" class="rounded object-fit-cover" decoding="async">` : '<img id="productImagePreview" alt="Product image preview" width="72" height="88" class="rounded object-fit-cover d-none" decoding="async">'}<span id="imageUploadStatus" class="small" role="status"></span></div><div class="col-md-6"><label class="form-label" for="productSizes">Sizes</label><input id="productSizes" class="form-control" value="${escapeHtml(product?.sizes?.join(", ") || "")}" placeholder="XS, S, M, L"></div><div class="col-md-6"><label class="form-label" for="productColors">Colors</label><input id="productColors" class="form-control" value="${escapeHtml(product?.colors?.join(", ") || "")}" placeholder="Purple, Black"></div><div class="col-md-3"><label class="form-label" for="productStock">Stock</label><input id="productStock" class="form-control" type="number" min="0" step="1" required value="${product?.stock ?? 0}"></div><div class="col-12"><fieldset><legend class="h6">Visibility and placement</legend><div class="d-flex flex-wrap gap-3"><label><input id="productActive" type="checkbox" ${product?.active !== false ? "checked" : ""}> Visible in shop</label><label><input id="productFeatured" type="checkbox" ${product?.featured ? "checked" : ""}> Featured in shop sorting</label><label><input id="productNewArrival" type="checkbox" ${product?.newArrival ? "checked" : ""}> Show as a new arrival</label><label><input id="productBestSeller" type="checkbox" ${product?.bestSeller ? "checked" : ""}> Mark as a best seller</label></div><div class="form-text">Homepage shows up to four new arrivals and four best sellers. New arrivals are not repeated in the best-sellers section.</div></fieldset></div></div><p id="productFormError" class="text-danger mt-3 mb-0" role="alert"></p><div class="d-flex flex-wrap gap-2 mt-3"><button id="saveProduct" class="btn btn-glossy" type="submit">${editing ? "Save changes" : "Create product"}</button><button id="cancelProduct" class="btn btn-outline-brand" type="button">Cancel</button></div></form>`;
-            if (!editing && selectedCategory !== "all") {
-              document.getElementById("productCategory").value =
-                selectedCategory === "uncategorised" ? "" : selectedCategory;
+            if (!editing) {
+              const defaultCategory =
+                categoryId === undefined
+                  ? selectedCategory === "all"
+                    ? null
+                    : selectedCategory === "uncategorised"
+                      ? ""
+                      : selectedCategory
+                  : String(categoryId ?? "");
+              if (defaultCategory !== null) {
+                document.getElementById("productCategory").value = defaultCategory;
+              }
             }
             document.body.classList.add("admin-modal-open");
             productModal.hidden = false;
@@ -797,7 +897,12 @@
                   },
                 );
                 closeProductModal();
-                await products(filter, selectedCategory);
+                const expandedSectionIds = [
+                  ...tableHost.querySelectorAll(
+                    "details[data-product-section][open]",
+                  ),
+                ].map((section) => section.dataset.productSection);
+                await products(filter, selectedCategory, expandedSectionIds);
               } catch (error) {
                 errorHost.textContent = error.message;
                 restoreSave();
@@ -814,6 +919,24 @@
           document
             .getElementById("productStatusFilter")
             .addEventListener("change", renderTable);
+          document
+            .getElementById("expandProductSections")
+            .addEventListener("click", () => {
+              tableHost
+                .querySelectorAll("details[data-product-section]")
+                .forEach((section) => {
+                  section.open = true;
+                });
+            });
+          document
+            .getElementById("collapseProductSections")
+            .addEventListener("click", () => {
+              tableHost
+                .querySelectorAll("details[data-product-section]")
+                .forEach((section) => {
+                  section.open = false;
+                });
+            });
           categorySelect.addEventListener("change", () => {
             selectedCategory = categorySelect.value;
             renderTable();
@@ -821,6 +944,10 @@
           tableHost.addEventListener("click", async (event) => {
             const button = event.target.closest("button");
             if (!button) return;
+            if (button.hasAttribute("data-add-category-product")) {
+              openForm(null, button.dataset.addCategoryProduct);
+              return;
+            }
             const product = allProducts.find(
               (item) =>
                 item.id ===
